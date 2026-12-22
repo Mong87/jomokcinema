@@ -56,7 +56,10 @@ $ikonMetode = ['qris' => 'qris', 'transfer' => 'bank', 'tunai' => 'cash'];
         <div class="timer" id="timer">--:--</div>
       </div>
       <h6 class="fw-bold"><?= e($ringkasan['judul']) ?></h6>
-      <p class="small text-muted mb-3"><?= e($ringkasan['nama_studio']) ?> · <?= e($ringkasan['tanggal']) ?> · <?= e($ringkasan['jam']) ?><br>Kursi: <?= e($ringkasan['kursi']) ?> (<?= (int)$pesanan['jumlah_tiket'] ?> tiket)</p>
+      <p class="small text-muted mb-3">
+        <?php if (!empty($ringkasan['nama_cabang'])): ?>📍 <?= e($ringkasan['nama_cabang']) ?><br><?php endif; ?>
+        <?= e($ringkasan['nama_studio']) ?> · <?= e($ringkasan['tanggal']) ?> · <?= e($ringkasan['jam']) ?><br>Kursi: <?= e($ringkasan['kursi']) ?> (<?= (int)$pesanan['jumlah_tiket'] ?> tiket)
+      </p>
       <div class="d-flex justify-content-between pt-2 garis-atas"><span>Total Bayar</span><strong class="text-warning fs-5"><?= rupiah($pesanan['total_bayar']) ?></strong></div>
     </div>
   </div>

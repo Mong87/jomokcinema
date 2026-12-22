@@ -79,7 +79,7 @@ jomokcinema/
 ├─ views/             tampilan HTML: layout, per halaman, email
 ├─ assets/            css, js, poster, img (logo)
 ├─ database/          jomokcinema.sql
-└─ dokumentasi/       ERD dan LRS
+└─ dokumentasi/       ERD & LRS (13 tabel 3NF), Laporan (.docx), & Presentasi (.pptx)
 ```
 
 Aturan alur kode: halaman (folder `auth`, `client`, `admin`, `api`) hanya membaca input, memanggil `app/`, lalu menampilkan `views/`. SQL hanya ada di `app/repositories` dan `app/services`, HTML hanya di `views/`, logika JavaScript di `assets/js/`.

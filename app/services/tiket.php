@@ -5,13 +5,14 @@
 function tiket_detail(int $id_pemesanan): array
 {
     $baris = q("SELECT t.id_tiket, t.kode_tiket, f.id_film, f.judul, j.tanggal, TIME_FORMAT(j.jam_mulai, '%H:%i') AS jam,
-                       s.nama_studio, s.tipe, CONCAT(k.baris, k.nomor) AS kursi, pl.nama, pl.email, pl.no_hp
+                       s.nama_studio, s.tipe, c.nama_cabang, CONCAT(k.baris, k.nomor) AS kursi, pl.nama, pl.email, pl.no_hp
                 FROM tiket t
                 JOIN pemesanan p     ON p.id_pemesanan = t.id_pemesanan
                 JOIN pelanggan pl    ON pl.id_pelanggan = p.id_pelanggan
                 JOIN jadwal_tayang j ON j.id_jadwal = t.id_jadwal
                 JOIN film f          ON f.id_film = j.id_film
                 JOIN studio s        ON s.id_studio = j.id_studio
+                JOIN cabang c        ON c.id_cabang = s.id_cabang
                 JOIN kursi k         ON k.id_kursi = t.id_kursi
                 WHERE t.id_pemesanan = ? AND p.status = 'lunas'
                 ORDER BY k.baris, k.nomor", [$id_pemesanan])->fetchAll();

@@ -30,15 +30,16 @@ function pesanan_milik(int $id, array $akun): ?array
 /** Film, jadwal, studio, dan daftar kursi dari satu pesanan. */
 function pesanan_ringkasan(int $id): ?array
 {
-    return q("SELECT f.judul, j.tanggal, TIME_FORMAT(j.jam_mulai, '%H:%i') AS jam, s.nama_studio,
+    return q("SELECT f.judul, j.tanggal, TIME_FORMAT(j.jam_mulai, '%H:%i') AS jam, s.nama_studio, c.nama_cabang,
                      GROUP_CONCAT(CONCAT(k.baris, k.nomor) ORDER BY k.baris, k.nomor SEPARATOR ', ') AS kursi
               FROM tiket t
               JOIN jadwal_tayang j ON j.id_jadwal = t.id_jadwal
               JOIN film f ON f.id_film = j.id_film
               JOIN studio s ON s.id_studio = j.id_studio
+              JOIN cabang c ON c.id_cabang = s.id_cabang
               JOIN kursi k ON k.id_kursi = t.id_kursi
               WHERE t.id_pemesanan = ?
-              GROUP BY f.judul, j.tanggal, j.jam_mulai, s.nama_studio", [$id])->fetch() ?: null;
+              GROUP BY f.judul, j.tanggal, j.jam_mulai, s.nama_studio, c.nama_cabang", [$id])->fetch() ?: null;
 }
 
 /** Riwayat pesanan satu akun. */

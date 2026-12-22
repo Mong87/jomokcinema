@@ -77,3 +77,36 @@ $ikonFilter = ['genre' => 'film', 'tanggal' => 'calendar', 'rating' => 'shield',
 <div id="film-kosong" class="card-dark p-4 text-center text-muted mt-3 <?= $film ? 'd-none' : '' ?>">
   <?= $film ? 'Tidak ada film yang cocok dengan filter ini.' : 'Belum ada jadwal tayang. Jalankan database/jomokcinema.sql dulu.' ?>
 </div>
+
+<?php if (!empty($cabang)): ?>
+<section id="lokasi-bioskop" class="mt-5 pt-2">
+  <div class="section-head">
+    <div>
+      <div class="section-kicker">📍 Lokasi &amp; Cabang</div>
+      <h3 class="fw-bold mb-0">Lokasi Bioskop JOMOKCINEMA</h3>
+    </div>
+    <span class="small text-muted"><?= count($cabang) ?> cabang beroperasi setiap hari</span>
+  </div>
+  <div class="row g-3">
+    <?php foreach ($cabang as $c): ?>
+      <div class="col-md-4">
+        <div class="card-dark p-3 h-100 d-flex flex-column justify-content-between">
+          <div>
+            <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+              <h6 class="fw-bold mb-0 text-light"><?= e($c['nama_cabang']) ?></h6>
+              <span class="badge bg-warning text-dark"><?= e($c['kota']) ?></span>
+            </div>
+            <p class="small text-muted mb-2"><?= e($c['alamat']) ?></p>
+          </div>
+          <div class="d-flex justify-content-between align-items-center pt-2 garis-atas small">
+            <span class="text-warning">🕒 <?= e($c['jam_buka']) ?></span>
+            <?php if ($c['latitude'] !== null && $c['longitude'] !== null): ?>
+              <a href="https://www.google.com/maps/search/?api=1&query=<?= e($c['latitude'] . ',' . $c['longitude']) ?>" target="_blank" rel="noopener noreferrer" class="text-decoration-none">Google Maps ↗</a>
+            <?php endif; ?>
+          </div>
+        </div>
+      </div>
+    <?php endforeach; ?>
+  </div>
+</section>
+<?php endif; ?>

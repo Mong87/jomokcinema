@@ -7,6 +7,10 @@
     <div class="card-dark p-4 fade-in">
       <h4 class="fw-bold mb-1"><?= e($jadwal['judul']) ?></h4>
       <p class="text-muted mb-0 d-flex flex-wrap align-items-center gap-2 small">
+        <?php if (!empty($jadwal['nama_cabang'])): ?>
+          <span class="d-inline-flex align-items-center gap-1 text-warning">📍 <?= e($jadwal['nama_cabang']) ?></span>
+          <span>·</span>
+        <?php endif; ?>
         <span class="d-inline-flex align-items-center gap-1"><?= ikon('studio', 'ic-sm text-warning') ?> <?= e($jadwal['nama_studio']) ?></span>
         <span>·</span>
         <span class="d-inline-flex align-items-center gap-1"><?= ikon('calendar', 'ic-sm text-warning') ?> <?= e($jadwal['tanggal']) ?></span>

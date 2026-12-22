@@ -37,10 +37,23 @@ CREATE TABLE film (
   poster       VARCHAR(255) NULL              -- path gambar atau URL
 );
 
+CREATE TABLE cabang (
+  id_cabang   INT AUTO_INCREMENT PRIMARY KEY,
+  nama_cabang VARCHAR(100) NOT NULL UNIQUE,
+  kota        VARCHAR(60)  NOT NULL,
+  alamat      VARCHAR(255) NOT NULL,
+  jam_buka    VARCHAR(50)  NOT NULL DEFAULT '10:00 - 23:30 WIB',
+  latitude    DECIMAL(9,6) NULL,
+  longitude   DECIMAL(9,6) NULL
+);
+
 CREATE TABLE studio (
   id_studio   INT AUTO_INCREMENT PRIMARY KEY,
-  nama_studio VARCHAR(50) NOT NULL UNIQUE,
-  tipe        VARCHAR(30) NOT NULL DEFAULT 'Reguler'
+  id_cabang   INT          NOT NULL,
+  nama_studio VARCHAR(50)  NOT NULL,
+  tipe        VARCHAR(30)  NOT NULL DEFAULT 'Reguler',
+  UNIQUE (id_cabang, nama_studio),
+  FOREIGN KEY (id_cabang) REFERENCES cabang(id_cabang) ON DELETE CASCADE
 );
 
 CREATE TABLE kursi (
@@ -148,10 +161,11 @@ CREATE TABLE rating_film (
 );
 
 CREATE VIEW v_kapasitas_studio AS
-SELECT s.id_studio, s.nama_studio, s.tipe, COUNT(k.id_kursi) AS kapasitas
+SELECT s.id_studio, c.nama_cabang, c.kota, s.nama_studio, s.tipe, COUNT(k.id_kursi) AS kapasitas
 FROM studio s
+JOIN cabang c ON c.id_cabang = s.id_cabang
 LEFT JOIN kursi k ON k.id_studio = s.id_studio
-GROUP BY s.id_studio, s.nama_studio, s.tipe;
+GROUP BY s.id_studio, c.nama_cabang, c.kota, s.nama_studio, s.tipe;
 
 CREATE VIEW v_total_pemesanan AS
 SELECT p.id_pemesanan, p.id_pelanggan, p.status,
@@ -193,10 +207,15 @@ INSERT INTO film (judul, genre, durasi_menit, rating_usia, sinopsis, poster) VAL
  'Warga sebuah kampung terpencil di Ngawi gempar diteror pocong berkain kafan merah yang kerap menjulurkan lidah di kegelapan malam, memaksa sekelompok pemuda nekat menguak misteri di balik tawa seramnya.',
  'assets/posters/pocong-ngawi.jpg');
 
-INSERT INTO studio (nama_studio, tipe) VALUES
-('Studio 1', 'Reguler'),
-('Studio 2', 'Reguler'),
-('Studio 3', 'Premiere');
+INSERT INTO cabang (nama_cabang, kota, alamat, jam_buka, latitude, longitude) VALUES
+('JOMOKCINEMA Ngawi (Pusat)',       'Ngawi, Jawa Timur',    'Kawasan Alun-Alun Ngawi, Kec. Ngawi, Kabupaten Ngawi, Jawa Timur',                      '10:00 - 23:30 WIB', -7.410556, 111.457778),
+('JOMOKCINEMA Thamrin Jakarta',     'Jakarta Pusat',        'Kawasan Jl. M.H. Thamrin No. 1, Menteng, Kota Jakarta Pusat, DKI Jakarta',              '10:00 - 23:30 WIB', -6.195150, 106.819720),
+('JOMOKCINEMA Tunjungan Surabaya',  'Surabaya, Jawa Timur', 'Kawasan Jl. Jend. Basuki Rachmat No. 8-12, Kedungdoro, Kota Surabaya, Jawa Timur',     '10:00 - 23:30 WIB', -7.262390, 112.739010);
+
+INSERT INTO studio (id_cabang, nama_studio, tipe) VALUES
+(1, 'Studio 1', 'Reguler'),
+(2, 'Studio 2', 'Reguler'),
+(3, 'Studio 3', 'Premiere');
 
 -- tiap studio: baris A-D, nomor 1-6 (24 kursi)
 INSERT INTO kursi (id_studio, baris, nomor)
@@ -326,12 +345,13 @@ ORDER BY total DESC;
 SELECT * FROM v_kapasitas_studio;
 
 -- g. tambahan kursi 
-INSERT IGNORE INTO studio (id_studio, nama_studio, tipe) VALUES
-(1, 'Studio 1', 'Regular'),
-(2, 'Studio 2', 'Regular'),
-(3, 'Studio 3', 'Regular'),
-(4, 'Studio 4', 'Premiere'),
-(5, 'Studio 5', 'IMAX');
+-- g. tambahan studio & kursi lintas cabang
+INSERT IGNORE INTO studio (id_studio, id_cabang, nama_studio, tipe) VALUES
+(1, 1, 'Studio 1', 'Reguler'),
+(2, 2, 'Studio 2', 'Reguler'),
+(3, 3, 'Studio 3', 'Premiere'),
+(4, 2, 'Studio 4', 'Premiere'),
+(5, 3, 'Studio 5', 'IMAX');
 
 INSERT INTO kursi (id_studio, baris, nomor)
 SELECT s.id_studio, b.baris, n.nomor
@@ -373,3 +393,11 @@ FROM film f
 LEFT JOIN rating_film r ON r.id_film = f.id_film
 GROUP BY f.id_film, f.judul
 ORDER BY rata_rata DESC;
+
+-- l. daftar cabang lokasi bioskop beserta jumlah studio dan jadwal tayang aktif
+SELECT c.nama_cabang, c.kota, COUNT(DISTINCT s.id_studio) AS jumlah_studio, COUNT(j.id_jadwal) AS jadwal_aktif
+FROM cabang c
+LEFT JOIN studio s        ON s.id_cabang = c.id_cabang
+LEFT JOIN jadwal_tayang j ON j.id_studio = s.id_studio AND j.tanggal >= CURDATE()
+GROUP BY c.id_cabang, c.nama_cabang, c.kota
+ORDER BY c.id_cabang;

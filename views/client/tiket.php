@@ -8,7 +8,7 @@
 <?php foreach ($tiket as $t): ?>
   <div class="ticket stagger-item">
     <div class="main">
-      <small class="text-muted text-uppercase d-inline-flex align-items-center gap-1"><?= ikon('ticket', 'ic-sm') ?> E-Ticket · <?= e($t['tipe']) ?></small>
+      <small class="text-muted text-uppercase d-inline-flex align-items-center gap-1"><?= ikon('ticket', 'ic-sm') ?> E-Ticket · <?= !empty($t['nama_cabang']) ? e($t['nama_cabang']) . ' · ' : '' ?><?= e($t['tipe']) ?></small>
       <h4 class="fw-bold mb-3 mt-1"><?= e($t['judul']) ?></h4>
       <div class="row">
         <div class="col-4"><small class="text-muted">Tanggal</small><br><strong><?= e($t['tanggal']) ?></strong></div>

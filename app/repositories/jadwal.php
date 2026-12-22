@@ -1,19 +1,31 @@
 <?php
 /** Jadwal tayang, studio, dan kursi. */
 
-function studio_semua(): array { return q('SELECT * FROM studio ORDER BY id_studio')->fetchAll(); }
+function cabang_semua(): array { return q('SELECT * FROM cabang ORDER BY id_cabang')->fetchAll(); }
+
+function studio_semua(): array
+{
+    return q("SELECT s.*, c.nama_cabang, c.kota, CONCAT(s.nama_studio, ' — ', c.kota) AS label_studio
+              FROM studio s JOIN cabang c ON c.id_cabang = s.id_cabang ORDER BY s.id_studio")->fetchAll();
+}
 
 function jadwal_cari(int $id): ?array
 {
-    return q('SELECT j.*, f.judul, s.nama_studio FROM jadwal_tayang j
-              JOIN film f ON f.id_film = j.id_film JOIN studio s ON s.id_studio = j.id_studio
+    return q('SELECT j.*, f.judul, s.nama_studio, s.tipe, c.nama_cabang, c.kota
+              FROM jadwal_tayang j
+              JOIN film f ON f.id_film = j.id_film
+              JOIN studio s ON s.id_studio = j.id_studio
+              JOIN cabang c ON c.id_cabang = s.id_cabang
               WHERE j.id_jadwal = ?', [$id])->fetch() ?: null;
 }
 
 function jadwal_semua(): array
 {
-    return q('SELECT j.*, f.judul, s.nama_studio FROM jadwal_tayang j
-              JOIN film f ON f.id_film = j.id_film JOIN studio s ON s.id_studio = j.id_studio
+    return q('SELECT j.*, f.judul, s.nama_studio, c.nama_cabang
+              FROM jadwal_tayang j
+              JOIN film f ON f.id_film = j.id_film
+              JOIN studio s ON s.id_studio = j.id_studio
+              JOIN cabang c ON c.id_cabang = s.id_cabang
               ORDER BY j.tanggal DESC, j.jam_mulai ASC')->fetchAll();
 }
 

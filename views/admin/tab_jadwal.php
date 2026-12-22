@@ -4,7 +4,7 @@
       <form method="post" class="row g-2">
         <input type="hidden" name="aksi" value="tambah_jadwal">
         <div class="col-md-3"><select name="id_film" class="form-select" required><?= opsi($films, 'id_film', 'judul') ?></select></div>
-        <div class="col-md-2"><select name="id_studio" class="form-select" required><?= opsi($studios, 'id_studio', 'nama_studio') ?></select></div>
+        <div class="col-md-2"><select name="id_studio" class="form-select" required><?= opsi($studios, 'id_studio', 'label_studio') ?></select></div>
         <div class="col-md-2"><input type="date" name="tanggal" class="form-control" value="<?= date('Y-m-d') ?>" required></div>
         <div class="col-md-2"><input type="time" name="jam_mulai" class="form-control" value="14:00" required></div>
         <div class="col-md-2"><input type="number" name="harga" class="form-control" placeholder="Harga" value="40000" min="0" required></div>
@@ -26,7 +26,7 @@
                 <form method="post" id="<?= $form ?>"><input type="hidden" name="aksi" value="edit_jadwal"><input type="hidden" name="id_jadwal" value="<?= (int)$j['id_jadwal'] ?>"></form>
                 <select name="id_film" form="<?= $form ?>" class="form-select form-select-sm"><?= opsi($films, 'id_film', 'judul', $j['id_film']) ?></select>
               </td>
-              <td><select name="id_studio" form="<?= $form ?>" class="form-select form-select-sm"><?= opsi($studios, 'id_studio', 'nama_studio', $j['id_studio']) ?></select></td>
+              <td><select name="id_studio" form="<?= $form ?>" class="form-select form-select-sm"><?= opsi($studios, 'id_studio', 'label_studio', $j['id_studio']) ?></select></td>
               <td><input type="date" name="tanggal" form="<?= $form ?>" class="form-control form-control-sm" value="<?= e($j['tanggal']) ?>" required></td>
               <td><input type="time" name="jam_mulai" form="<?= $form ?>" class="form-control form-control-sm" value="<?= e(substr($j['jam_mulai'], 0, 5)) ?>" required></td>
               <td><input type="number" name="harga" form="<?= $form ?>" class="form-control form-control-sm" value="<?= (int)$j['harga'] ?>" min="0" required></td>

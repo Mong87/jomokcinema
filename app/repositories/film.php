@@ -8,7 +8,7 @@ function film_tayang(): array
 {
     $baris = q("
         SELECT f.id_film, f.judul, f.genre, f.durasi_menit, f.rating_usia, f.sinopsis, f.poster,
-               j.id_jadwal, j.tanggal, j.jam_mulai, j.harga, s.nama_studio,
+               j.id_jadwal, j.tanggal, j.jam_mulai, j.harga, s.nama_studio, c.nama_cabang, c.kota,
                (SELECT ROUND(AVG(r.bintang), 1) FROM rating_film r WHERE r.id_film = f.id_film) AS rata_bintang,
                (SELECT COUNT(*) FROM rating_film r WHERE r.id_film = f.id_film) AS jumlah_rating,
                (SELECT COUNT(*) FROM kursi k WHERE k.id_studio = j.id_studio)
@@ -16,6 +16,7 @@ function film_tayang(): array
         FROM jadwal_tayang j
         JOIN film f   ON f.id_film = j.id_film
         JOIN studio s ON s.id_studio = j.id_studio
+        JOIN cabang c ON c.id_cabang = s.id_cabang
         WHERE j.tanggal >= CURDATE()
         ORDER BY f.judul, j.tanggal, j.jam_mulai")->fetchAll();
 
