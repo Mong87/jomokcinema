@@ -1,0 +1,23 @@
+{
+  "name": "jomokcinema",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "start": "node server.js",
+    "lint:rules": "eslint firestore.rules"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "firebase-admin": "^13.4.0"
+  },
+  "devDependencies": {
+    "@firebase/eslint-plugin-security-rules": "0.0.2",
+    "eslint": "^9.0.0",
+    "firebase": "^11.10.0",
+    "qrcode": "^1.5.4",
+    "vite": "^6.3.5"
+  }
+}

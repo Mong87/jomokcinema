@@ -1,8 +1,9 @@
 # JOMOKCINEMA
 
 > 🌐 **English** | [Bahasa Indonesia](README.id.md)
+> 🚀 **Live Demo:** https://jomokcinema-821070928982.asia-south1.run.app
 
-A web-based cinema ticket booking system (**PHP + MySQL/MariaDB**) with two user roles: **admin** and **client**.
+A web-based cinema ticket booking system (**PHP + MySQL/MariaDB** for local XAMPP/Laragon, plus a cloud-hosted live edition) featuring two user roles: **admin** and **client**.
 
 ## Getting Started
 

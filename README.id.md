@@ -1,8 +1,9 @@
 # JOMOKCINEMA
 
 > 🌐 [English](README.md) | **Bahasa Indonesia**
+> 🚀 **Demo Live:** https://jomokcinema-821070928982.asia-south1.run.app
 
-Sistem pemesanan tiket bioskop berbasis web (PHP + MySQL/MariaDB) dengan dua role: **admin** dan **client**.
+Sistem pemesanan tiket bioskop berbasis web (**PHP + MySQL/MariaDB** untuk lokal XAMPP/Laragon, plus versi live cloud) dengan dua role: **admin** dan **client**.
 
 ## Cara menjalankan
 
