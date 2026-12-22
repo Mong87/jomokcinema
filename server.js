@@ -769,6 +769,41 @@ app.post('/api/orders/:id/cancel', requireAuth, async (req, res) => {
   }
 });
 
+function summarizeOrders(orders, today) {
+  const byMovie = {};
+  const byDate = {};
+  let totalRevenue = 0;
+  let totalTickets = 0;
+  for (const o of orders) {
+    if (o.status !== 'lunas') continue;
+    const tickets = Array.isArray(o.seats) ? o.seats.length : 0;
+    const rev = Number(o.totalAmount || 0);
+    totalRevenue += rev;
+    totalTickets += tickets;
+    if (!byMovie[o.movieTitle]) {
+      byMovie[o.movieTitle] = { title: o.movieTitle, tickets: 0, revenue: 0 };
+    }
+    byMovie[o.movieTitle].tickets += tickets;
+    byMovie[o.movieTitle].revenue += rev;
+
+    const dayKey = o.date || today;
+    if (!byDate[dayKey]) {
+      byDate[dayKey] = { date: dayKey, tickets: 0, revenue: 0 };
+    }
+    byDate[dayKey].tickets += tickets;
+    byDate[dayKey].revenue += rev;
+  }
+
+  return {
+    totalRevenue,
+    totalTickets,
+    paidOrders: orders.filter((o) => o.status === 'lunas').length,
+    pendingOrders: orders.filter((o) => o.status === 'menunggu').length,
+    byMovie: Object.values(byMovie).sort((a, b) => b.revenue - a.revenue),
+    byDate: Object.values(byDate).sort((a, b) => b.date.localeCompare(a.date)),
+  };
+}
+
 app.get('/api/admin/overview', requireAuth, requireAdmin, async (_req, res) => {
   try {
     await releaseExpiredOrders();
@@ -788,46 +823,105 @@ app.get('/api/admin/overview', requireAuth, requireAdmin, async (_req, res) => {
       .map((d) => ({ id: d.id, ...d.data() }))
       .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 
-    const byMovie = {};
-    const byDate = {};
-    let totalRevenue = 0;
-    let totalTickets = 0;
-    for (const o of orders) {
-      if (o.status !== 'lunas') continue;
-      const tickets = Array.isArray(o.seats) ? o.seats.length : 0;
-      const rev = Number(o.totalAmount || 0);
-      totalRevenue += rev;
-      totalTickets += tickets;
-      if (!byMovie[o.movieTitle]) {
-        byMovie[o.movieTitle] = { title: o.movieTitle, tickets: 0, revenue: 0 };
-      }
-      byMovie[o.movieTitle].tickets += tickets;
-      byMovie[o.movieTitle].revenue += rev;
-
-      const dayKey = o.date || today;
-      if (!byDate[dayKey]) {
-        byDate[dayKey] = { date: dayKey, tickets: 0, revenue: 0 };
-      }
-      byDate[dayKey].tickets += tickets;
-      byDate[dayKey].revenue += rev;
-    }
-
     res.json({
+      demoMode: false,
       movies,
       showtimes,
       orders: orders.slice(0, 60),
-      stats: {
-        totalRevenue,
-        totalTickets,
-        paidOrders: orders.filter((o) => o.status === 'lunas').length,
-        pendingOrders: orders.filter((o) => o.status === 'menunggu').length,
-        byMovie: Object.values(byMovie).sort((a, b) => b.revenue - a.revenue),
-        byDate: Object.values(byDate).sort((a, b) => b.date.localeCompare(a.date)),
-      },
+      stats: summarizeOrders(orders, today),
     });
   } catch (err) {
     console.error('Admin overview error:', err);
     res.status(500).json({ error: 'Gagal memuat data panel admin.' });
+  }
+});
+
+// Safe demo preview of Admin Panel for any signed-in non-admin user:
+// strictly scoped to public catalog + synthetic demo orders + caller's own orders (zero other users' PII).
+app.get('/api/admin/demo-overview', requireAuth, async (req, res) => {
+  try {
+    await releaseExpiredOrders();
+    const today = jakartaDateOffset(0);
+    const [moviesSnap, showtimesSnap, demoOrdersSnap, myOrdersSnap] = await Promise.all([
+      db.collection('movies').get(),
+      db.collection('showtimes').where('date', '>=', today).get(),
+      db.collection('orders').where('ownerId', '==', 'demo-client').get(),
+      db.collection('orders').where('ownerId', '==', req.user.uid).get(),
+    ]);
+    const movies = moviesSnap.docs
+      .map((d) => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => a.title.localeCompare(b.title));
+    const showtimes = showtimesSnap.docs
+      .map((d) => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
+
+    const orderMap = new Map();
+    for (const d of [...demoOrdersSnap.docs, ...myOrdersSnap.docs]) {
+      orderMap.set(d.id, { id: d.id, ...d.data() });
+    }
+    const orders = [...orderMap.values()].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+    res.json({
+      demoMode: !req.user.isAdmin,
+      movies,
+      showtimes,
+      orders: orders.slice(0, 60),
+      stats: summarizeOrders(orders, today),
+    });
+  } catch (err) {
+    console.error('Demo admin overview error:', err);
+    res.status(500).json({ error: 'Gagal memuat pratinjau panel admin.' });
+  }
+});
+
+// Allows a signed-in user in Demo Admin preview to confirm ONLY their own pending cash order.
+app.post('/api/orders/:id/demo-confirm-cash', requireAuth, async (req, res) => {
+  try {
+    const ref = db.collection('orders').doc(req.params.id);
+    const updated = await db.runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists) {
+        throw Object.assign(new Error('Pesanan tidak ditemukan.'), { status: 404 });
+      }
+      const cur = snap.data();
+      if (cur.ownerId !== req.user.uid && !req.user.isAdmin) {
+        throw Object.assign(new Error('Hanya bisa mengonfirmasi pesanan milikmu sendiri di mode demo.'), {
+          status: 403,
+        });
+      }
+      if (cur.status !== 'menunggu') {
+        throw Object.assign(new Error('Pesanan tidak dalam status menunggu.'), { status: 400 });
+      }
+      if (cur.paymentCategory !== 'tunai' && !req.user.isAdmin) {
+        throw Object.assign(new Error('Konfirmasi kasir hanya untuk metode Tunai di Kasir.'), {
+          status: 400,
+        });
+      }
+      const paidAt = Date.now();
+      const paymentRef = `CASH${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+      const ticketCodes = (cur.seats || []).map(
+        () => `TKT${crypto.randomBytes(3).toString('hex').toUpperCase()}`,
+      );
+      tx.update(ref, {
+        status: 'lunas',
+        paymentMethod: cur.paymentMethod || 'Tunai di Kasir',
+        paymentCategory: cur.paymentCategory || 'tunai',
+        paidAt,
+        paymentRef,
+        ticketCodes,
+      });
+      tx.set(db.collection('notifications').doc(), {
+        ownerId: cur.ownerId,
+        title: `Pembayaran Dikonfirmasi — ${cur.movieTitle}`,
+        body: `Kasir mengonfirmasi pesananmu (${paymentRef}). E-ticket kursi ${cur.seats.join(', ')} sudah aktif.`,
+        read: false,
+        createdAt: paidAt,
+      });
+      return { id: snap.id, ...cur, status: 'lunas', paidAt, paymentRef, ticketCodes };
+    });
+    return res.json({ order: updated });
+  } catch (err) {
+    return res.status(err.status || 500).json({ error: err.message || 'Gagal konfirmasi.' });
   }
 });
 

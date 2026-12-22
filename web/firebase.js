@@ -82,6 +82,7 @@ export async function signInWithGoogle() {
   }
   try {
     const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
     const result = await signInWithPopup(auth, provider);
     return { user: result.user };
   } catch (err) {

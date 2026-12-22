@@ -598,6 +598,11 @@ function renderNav() {
   const unread = state.notifications.filter((n) => !n.read).length;
   const isAdmin = state.profile?.role === 'admin';
   const showAdminMode = isAdmin && !state.viewAsClient;
+  const roleBadge = isAdmin
+    ? state.viewAsClient
+      ? '<span class="badge bg-warning text-dark">Client Demo</span>'
+      : '<span class="badge bg-danger">Admin</span>'
+    : '<span class="badge bg-secondary">Client</span>';
 
   el.innerHTML = `
     ${
@@ -608,16 +613,21 @@ function renderNav() {
       <button type="button" class="btn btn-sm btn-outline-warning rounded-pill" id="btn-toggle-role">👤 Mode Client Demo</button>
     `
         : `
-      ${isAdmin ? '<button type="button" class="btn btn-sm btn-warning text-dark fw-semibold rounded-pill" id="btn-toggle-role">🛡 Kembali ke Admin</button>' : ''}
+      ${
+        isAdmin
+          ? '<button type="button" class="btn btn-sm btn-warning text-dark fw-semibold rounded-pill" id="btn-toggle-role">🛡 Kembali ke Admin</button>'
+          : '<button type="button" class="btn btn-sm btn-outline-warning rounded-pill" id="btn-open-admin">⚙ Demo Panel Admin</button>'
+      }
       <button type="button" class="btn btn-sm btn-outline-light rounded-pill" id="btn-open-riwayat">🎟 Pesanan Saya</button>
       <button type="button" class="btn btn-sm btn-outline-light rounded-pill position-relative" id="btn-open-notif" aria-label="Notifikasi">
         🔔${unread ? `<span class="badge bg-danger position-absolute top-0 start-100 translate-middle rounded-pill">${unread}</span>` : ''}
       </button>
     `
     }
-    <span class="small text-muted d-none d-md-inline-flex align-items-center gap-2 ms-1">
+    <span class="small text-muted d-inline-flex align-items-center gap-2 ms-1">
       ${state.user.photoURL ? `<img src="${esc(state.user.photoURL)}" alt="" class="user-avatar" referrerpolicy="no-referrer">` : ''}
-      <span>${esc(state.user.displayName || state.user.email)}</span>
+      <span class="d-none d-lg-inline">${esc(state.user.displayName || state.user.email)}</span>
+      ${roleBadge}
     </span>
     <button type="button" class="btn btn-sm btn-outline-danger rounded-pill" id="btn-signout">Keluar</button>
   `;
@@ -644,7 +654,7 @@ function renderNav() {
   document.getElementById('btn-signout').addEventListener('click', async () => {
     state.viewAsClient = false;
     await signOutUser();
-    showToast('Berhasil keluar.');
+    showToast('Berhasil keluar. Klik Masuk dengan Google untuk pilih akun lain.');
   });
 }
 
@@ -1381,11 +1391,17 @@ function renderNotifModal() {
 async function openAdminModal() {
   const dialog = document.getElementById('modal-admin');
   const body = document.getElementById('modal-admin-body');
+  const titleEl = document.getElementById('modal-admin-title');
+  const isAdmin = state.profile?.role === 'admin';
+  if (titleEl) {
+    titleEl.textContent = isAdmin ? 'Panel Admin JOMOKCINEMA' : 'Demo Panel Admin JOMOKCINEMA';
+  }
   body.innerHTML = '<p class="text-muted">Memuat panel admin...</p>';
   if (!dialog.open) dialog.showModal();
 
   try {
-    const data = await apiFetch('/api/admin/overview');
+    const endpoint = isAdmin ? '/api/admin/overview' : '/api/admin/demo-overview';
+    const data = await apiFetch(endpoint);
     renderAdminModal(data);
   } catch (err) {
     body.innerHTML = `<div class="alert alert-danger">${esc(err.message)}</div>`;
@@ -1393,11 +1409,22 @@ async function openAdminModal() {
 }
 
 function renderAdminModal(data) {
-  const { movies, showtimes, orders, stats } = data;
+  const { demoMode = false, movies, showtimes, orders, stats } = data;
   const body = document.getElementById('modal-admin-body');
   const tab = state.adminTab;
 
+  const demoBannerHtml = demoMode
+    ? `
+    <div class="alert alert-warning small py-2 mb-3 no-print">
+      <strong>Mode Pratinjau Panel Admin (Demo):</strong> Kamu masuk sebagai <code>${esc(state.user?.email || 'Client')}</code>.
+      Seluruh 4 tab (Film, Jadwal, Pesanan, Laporan + Cetak PDF) bisa langsung ditinjau, dan kamu bisa mengonfirmasi pesanan <strong>Tunai di Kasir</strong> milikmu sendiri.
+      Tambah/hapus katalog asli hanya aktif untuk akun Google Admin pemilik.
+    </div>
+  `
+    : '';
+
   const tabsHtml = `
+    ${demoBannerHtml}
     <div class="admin-tabs no-print">
       <button type="button" class="admin-tab-btn${tab === 'film' ? ' is-active' : ''}" data-admin-tab="film">🎬 Film (${movies.length})</button>
       <button type="button" class="admin-tab-btn${tab === 'jadwal' ? ' is-active' : ''}" data-admin-tab="jadwal">📅 Jadwal (${showtimes.length})</button>
@@ -1409,6 +1436,9 @@ function renderAdminModal(data) {
   let contentHtml = '';
   if (tab === 'film') {
     contentHtml = `
+      ${
+        !demoMode
+          ? `
       <div class="sim-box mb-4">
         <h6 class="fw-bold mb-3">Tambah Film Baru</h6>
         <form id="form-admin-add-movie" class="row g-2">
@@ -1421,9 +1451,12 @@ function renderAdminModal(data) {
           <div class="col-12"><button type="submit" class="btn btn-sm btn-accent">+ Tambah Film</button></div>
         </form>
       </div>
+      `
+          : ''
+      }
       <div class="table-responsive">
         <table class="table table-dark table-sm align-middle">
-          <thead><tr><th>Poster</th><th>Judul &amp; Sinopsis</th><th>Genre</th><th>Durasi</th><th>Usia</th><th></th></tr></thead>
+          <thead><tr><th>Poster</th><th>Judul &amp; Sinopsis</th><th>Genre</th><th>Durasi</th><th>Usia</th>${demoMode ? '' : '<th></th>'}</tr></thead>
           <tbody>
             ${movies
               .map(
@@ -1434,7 +1467,7 @@ function renderAdminModal(data) {
                 <td class="text-muted small">${esc(m.genre)}</td>
                 <td class="small">${m.durationMinutes}m</td>
                 <td><span class="badge bg-secondary">${esc(m.ageRating)}</span></td>
-                <td class="text-end"><button type="button" class="btn btn-sm btn-outline-danger" data-del-movie="${esc(m.id)}">Hapus</button></td>
+                ${demoMode ? '' : `<td class="text-end"><button type="button" class="btn btn-sm btn-outline-danger" data-del-movie="${esc(m.id)}">Hapus</button></td>`}
               </tr>
             `,
               )
@@ -1445,6 +1478,9 @@ function renderAdminModal(data) {
     `;
   } else if (tab === 'jadwal') {
     contentHtml = `
+      ${
+        !demoMode
+          ? `
       <div class="sim-box mb-4">
         <h6 class="fw-bold mb-3">Tambah Jadwal Tayang</h6>
         <form id="form-admin-add-showtime" class="row g-2">
@@ -1466,9 +1502,12 @@ function renderAdminModal(data) {
           <div class="col-12"><button type="submit" class="btn btn-sm btn-accent">+ Tambah Jadwal</button></div>
         </form>
       </div>
+      `
+          : ''
+      }
       <div class="table-responsive">
         <table class="table table-dark table-sm align-middle">
-          <thead><tr><th>Film</th><th>Studio</th><th>Tanggal</th><th>Jam</th><th>Harga</th><th>Terisi</th><th></th></tr></thead>
+          <thead><tr><th>Film</th><th>Studio</th><th>Tanggal</th><th>Jam</th><th>Harga</th><th>Terisi</th>${demoMode ? '' : '<th></th>'}</tr></thead>
           <tbody>
             ${showtimes
               .map(
@@ -1480,7 +1519,7 @@ function renderAdminModal(data) {
                 <td class="small">${esc(s.time)}</td>
                 <td class="small text-warning">${rupiah(s.price)}</td>
                 <td class="small">${(s.bookedSeats || []).length}/${s.capacity || 24}</td>
-                <td class="text-end"><button type="button" class="btn btn-sm btn-outline-danger" data-del-showtime="${esc(s.id)}">Hapus</button></td>
+                ${demoMode ? '' : `<td class="text-end"><button type="button" class="btn btn-sm btn-outline-danger" data-del-showtime="${esc(s.id)}">Hapus</button></td>`}
               </tr>
             `,
               )
@@ -1498,8 +1537,11 @@ function renderAdminModal(data) {
             ${
               orders.length
                 ? orders
-                    .map(
-                      (o) => `
+                    .map((o) => {
+                      const canConfirm =
+                        o.status === 'menunggu' &&
+                        (!demoMode || (o.ownerId === state.user?.uid && o.paymentCategory === 'tunai'));
+                      return `
                   <tr>
                     <td class="small">${esc(o.ownerName)}<br><span class="text-muted">${esc(o.ownerEmail)}</span></td>
                     <td class="small">${esc(o.movieTitle)}<br><span class="text-muted">${esc(o.studioName)} · ${esc(o.date)} ${esc(o.time)}</span></td>
@@ -1509,14 +1551,14 @@ function renderAdminModal(data) {
                     <td class="small"><span class="badge ${o.status === 'lunas' ? 'bg-success' : o.status === 'menunggu' ? 'bg-warning text-dark' : 'bg-secondary'}">${esc(o.status)}</span></td>
                     <td class="text-end">
                       ${
-                        o.status === 'menunggu'
-                          ? `<button type="button" class="btn btn-sm btn-success" data-confirm-order="${esc(o.id)}">Konfirmasi Lunas</button>`
+                        canConfirm
+                          ? `<button type="button" class="btn btn-sm btn-success" data-confirm-order="${esc(o.id)}" data-confirm-demo="${demoMode ? '1' : '0'}">Konfirmasi Lunas</button>`
                           : ''
                       }
                     </td>
                   </tr>
-                `,
-                    )
+                `;
+                    })
                     .join('')
                 : '<tr><td colspan="7" class="text-center text-muted py-3">Belum ada pesanan.</td></tr>'
             }
@@ -1645,7 +1687,11 @@ function renderAdminModal(data) {
   body.querySelectorAll('[data-confirm-order]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       try {
-        await apiFetch(`/api/admin/orders/${btn.dataset.confirmOrder}/confirm`, { method: 'POST' });
+        const isDemo = btn.dataset.confirmDemo === '1';
+        const url = isDemo
+          ? `/api/orders/${btn.dataset.confirmOrder}/demo-confirm-cash`
+          : `/api/admin/orders/${btn.dataset.confirmOrder}/confirm`;
+        await apiFetch(url, { method: 'POST' });
         showToast('Pembayaran dikonfirmasi lunas.');
         openAdminModal();
       } catch (err) {
@@ -1686,16 +1732,16 @@ function startPublicListeners() {
   );
 }
 
-function clearPrivateListeners() {
+function clearPrivateListeners(resetProfile = true) {
   for (const unsub of state.unsubPrivate) unsub();
   state.unsubPrivate = [];
   state.orders = [];
   state.notifications = [];
-  state.profile = null;
+  if (resetProfile) state.profile = null;
 }
 
 function startPrivateListeners(user) {
-  clearPrivateListeners();
+  clearPrivateListeners(false);
 
   const ordersQ = query(collection(db, 'orders'), where('ownerId', '==', user.uid));
   state.unsubPrivate.push(
@@ -1768,6 +1814,7 @@ async function boot() {
   resetSlideTimer();
   initCinemaMap();
 
+  let lastNotifiedUid = null;
   onAuthStateChanged(auth, async (user) => {
     state.user = user;
     if (user) {
@@ -1777,12 +1824,22 @@ async function boot() {
       } catch (err) {
         console.error('Sync profile error:', err);
       }
+      renderNav();
+      if (lastNotifiedUid !== user.uid) {
+        lastNotifiedUid = user.uid;
+        if (state.profile?.role === 'admin') {
+          showToast(`Masuk sebagai Admin (${user.email}) — klik Panel Admin atau Mode Client Demo di kanan atas.`);
+        } else {
+          showToast(`Masuk sebagai Client (${user.email}) — klik Demo Panel Admin atau pilih jam tayang untuk pesan tiket.`);
+        }
+      }
       startPrivateListeners(user);
     } else {
+      lastNotifiedUid = null;
       state.viewAsClient = false;
-      clearPrivateListeners();
+      clearPrivateListeners(true);
+      renderNav();
     }
-    renderNav();
     if (document.getElementById('modal-pesan').open) renderSeatModal();
   });
 }
