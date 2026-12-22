@@ -212,27 +212,45 @@ INSERT INTO metode_pembayaran (nama_metode, kategori, keterangan) VALUES
 ('Transfer Mandiri', 'transfer', 'Virtual Account Mandiri'),
 ('Tunai di Kasir',   'tunai',    'Bayar langsung di loket bioskop');
 
--- jadwal 3 hari (mulai hari ini); jam tiap studio tidak bentrok
+-- jadwal 3 hari bervariasi (5 film berbeda per hari, jam tiap studio tidak bentrok)
 INSERT INTO jadwal_tayang (id_film, id_studio, tanggal, jam_mulai, harga)
-SELECT f.id_film, x.id_studio, CURDATE() + INTERVAL d.n DAY, x.jam, x.harga
-FROM (SELECT 0 AS n UNION ALL SELECT 1 UNION ALL SELECT 2) d
-CROSS JOIN (
-  SELECT '3726 MDPL' AS judul, 1 AS id_studio, '10:30:00' AS jam, 40000 AS harga
-  UNION ALL SELECT 'Avengers: Doomsday', 1, '12:30:00', 40000
-  UNION ALL SELECT 'Pulang Kampung',     1, '15:30:00', 40000
-  UNION ALL SELECT 'Hajatan Setan',      1, '17:45:00', 40000
-  UNION ALL SELECT 'Pocong Ngawi',       1, '19:45:00', 40000
-  UNION ALL SELECT 'Violent Night 2',    1, '21:45:00', 40000
-  UNION ALL SELECT 'Pulang Kampung',     2, '11:15:00', 45000
-  UNION ALL SELECT 'Ambaleon',           2, '13:30:00', 45000
-  UNION ALL SELECT 'Violent Night 2',    2, '16:15:00', 45000
-  UNION ALL SELECT 'Hajatan Setan',      2, '18:25:00', 45000
-  UNION ALL SELECT 'Dune: Part Three',   2, '20:15:00', 45000
-  UNION ALL SELECT '3726 MDPL',          3, '11:45:00', 75000
-  UNION ALL SELECT 'Dune: Part Three',   3, '13:45:00', 75000
-  UNION ALL SELECT 'Avengers: Doomsday', 3, '16:30:00', 75000
-  UNION ALL SELECT 'Ambaleon',           3, '19:30:00', 75000
-  UNION ALL SELECT 'Pocong Ngawi',       3, '22:10:00', 75000
+SELECT f.id_film, x.id_studio, CURDATE() + INTERVAL x.hari DAY, x.jam, x.harga
+FROM (
+  -- Hari ke-1 (Hari ini): Avengers: Doomsday, Dune: Part Three, 3726 MDPL, Ambaleon, Pocong Ngawi
+  SELECT 0 AS hari, '3726 MDPL' AS judul, 1 AS id_studio, '10:30:00' AS jam, 40000 AS harga
+  UNION ALL SELECT 0, 'Avengers: Doomsday', 1, '12:30:00', 40000
+  UNION ALL SELECT 0, 'Pocong Ngawi',       1, '19:45:00', 40000
+  UNION ALL SELECT 0, 'Ambaleon',           2, '13:30:00', 45000
+  UNION ALL SELECT 0, '3726 MDPL',          2, '16:30:00', 45000
+  UNION ALL SELECT 0, 'Dune: Part Three',   2, '20:15:00', 45000
+  UNION ALL SELECT 0, 'Dune: Part Three',   3, '13:45:00', 75000
+  UNION ALL SELECT 0, 'Avengers: Doomsday', 3, '16:30:00', 75000
+  UNION ALL SELECT 0, 'Ambaleon',           3, '19:30:00', 75000
+  UNION ALL SELECT 0, 'Pocong Ngawi',       3, '22:10:00', 75000
+
+  -- Hari ke-2 (Besok): Avengers: Doomsday, Pulang Kampung, Hajatan Setan, Violent Night 2, Ambaleon
+  UNION ALL SELECT 1, 'Pulang Kampung',     1, '10:30:00', 40000
+  UNION ALL SELECT 1, 'Avengers: Doomsday', 1, '13:00:00', 40000
+  UNION ALL SELECT 1, 'Hajatan Setan',      1, '17:30:00', 40000
+  UNION ALL SELECT 1, 'Ambaleon',           1, '20:00:00', 40000
+  UNION ALL SELECT 1, 'Pulang Kampung',     2, '14:00:00', 45000
+  UNION ALL SELECT 1, 'Violent Night 2',    2, '16:45:00', 45000
+  UNION ALL SELECT 1, 'Hajatan Setan',      2, '20:30:00', 45000
+  UNION ALL SELECT 1, 'Ambaleon',           3, '15:30:00', 75000
+  UNION ALL SELECT 1, 'Avengers: Doomsday', 3, '19:00:00', 75000
+  UNION ALL SELECT 1, 'Violent Night 2',    3, '21:55:00', 75000
+
+  -- Hari ke-3 (Lusa): Dune: Part Three, 3726 MDPL, Pulang Kampung, Violent Night 2, Pocong Ngawi
+  UNION ALL SELECT 2, '3726 MDPL',          1, '11:00:00', 40000
+  UNION ALL SELECT 2, 'Pulang Kampung',     1, '14:00:00', 40000
+  UNION ALL SELECT 2, 'Pocong Ngawi',       1, '17:00:00', 40000
+  UNION ALL SELECT 2, 'Violent Night 2',    1, '19:30:00', 40000
+  UNION ALL SELECT 2, 'Dune: Part Three',   2, '13:00:00', 45000
+  UNION ALL SELECT 2, 'Pulang Kampung',     2, '16:15:00', 45000
+  UNION ALL SELECT 2, 'Violent Night 2',    2, '21:00:00', 45000
+  UNION ALL SELECT 2, '3726 MDPL',          3, '14:30:00', 75000
+  UNION ALL SELECT 2, 'Dune: Part Three',   3, '18:30:00', 75000
+  UNION ALL SELECT 2, 'Pocong Ngawi',       3, '21:30:00', 75000
 ) x
 JOIN film f ON f.judul = x.judul;
 

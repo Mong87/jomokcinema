@@ -34,7 +34,9 @@ function film_opsi_filter(array $film): array
     $genre = $rating = $tanggal = [];
     foreach ($film as $f) {
         $genre[$f['info']['genre']] = $f['info']['genre'];
-        $rating[$f['info']['rating_usia']] = $f['info']['rating_usia'];
+        if (strtoupper((string)$f['info']['rating_usia']) !== 'SU') {
+            $rating[$f['info']['rating_usia']] = $f['info']['rating_usia'];
+        }
         foreach (array_keys($f['per_tanggal']) as $tgl) $tanggal[$tgl] = tanggal_pendek($tgl);
     }
     ksort($genre); ksort($rating); ksort($tanggal);

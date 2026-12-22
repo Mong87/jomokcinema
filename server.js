@@ -136,24 +136,57 @@ const SEED_MOVIES = [
   },
 ];
 
-const DAILY_SLOTS = [
-  { movieId: '3726-mdpl', studioId: 1, time: '10:30', price: 40000 },
-  { movieId: 'avengers-doomsday', studioId: 1, time: '12:30', price: 40000 },
-  { movieId: 'pulang-kampung', studioId: 1, time: '15:30', price: 40000 },
-  { movieId: 'hajatan-setan', studioId: 1, time: '17:45', price: 40000 },
-  { movieId: 'pocong-ngawi', studioId: 1, time: '19:45', price: 40000 },
-  { movieId: 'violent-night-2', studioId: 1, time: '21:45', price: 40000 },
-  { movieId: 'pulang-kampung', studioId: 2, time: '11:15', price: 45000 },
-  { movieId: 'ambaleon', studioId: 2, time: '13:30', price: 45000 },
-  { movieId: 'violent-night-2', studioId: 2, time: '16:15', price: 45000 },
-  { movieId: 'hajatan-setan', studioId: 2, time: '18:25', price: 45000 },
-  { movieId: 'dune-part-three', studioId: 2, time: '20:15', price: 45000 },
-  { movieId: '3726-mdpl', studioId: 3, time: '11:45', price: 75000 },
-  { movieId: 'dune-part-three', studioId: 3, time: '13:45', price: 75000 },
-  { movieId: 'avengers-doomsday', studioId: 3, time: '16:30', price: 75000 },
-  { movieId: 'ambaleon', studioId: 3, time: '19:30', price: 75000 },
-  { movieId: 'pocong-ngawi', studioId: 3, time: '22:10', price: 75000 },
+// 3 variasi jadwal harian (5 film berbeda per hari, tanpa bentrok jam per studio)
+const SCHEDULE_TEMPLATES = [
+  // Pola 0: Avengers: Doomsday, Dune: Part Three, 3726 MDPL, Ambaleon, Pocong Ngawi
+  [
+    { movieId: '3726-mdpl', studioId: 1, time: '10:30', price: 40000 },
+    { movieId: 'avengers-doomsday', studioId: 1, time: '12:30', price: 40000 },
+    { movieId: 'pocong-ngawi', studioId: 1, time: '19:45', price: 40000 },
+    { movieId: 'ambaleon', studioId: 2, time: '13:30', price: 45000 },
+    { movieId: '3726-mdpl', studioId: 2, time: '16:30', price: 45000 },
+    { movieId: 'dune-part-three', studioId: 2, time: '20:15', price: 45000 },
+    { movieId: 'dune-part-three', studioId: 3, time: '13:45', price: 75000 },
+    { movieId: 'avengers-doomsday', studioId: 3, time: '16:30', price: 75000 },
+    { movieId: 'ambaleon', studioId: 3, time: '19:30', price: 75000 },
+    { movieId: 'pocong-ngawi', studioId: 3, time: '22:10', price: 75000 },
+  ],
+  // Pola 1: Avengers: Doomsday, Pulang Kampung, Hajatan Setan, Violent Night 2, Ambaleon
+  [
+    { movieId: 'pulang-kampung', studioId: 1, time: '10:30', price: 40000 },
+    { movieId: 'avengers-doomsday', studioId: 1, time: '13:00', price: 40000 },
+    { movieId: 'hajatan-setan', studioId: 1, time: '17:30', price: 40000 },
+    { movieId: 'ambaleon', studioId: 1, time: '20:00', price: 40000 },
+    { movieId: 'pulang-kampung', studioId: 2, time: '14:00', price: 45000 },
+    { movieId: 'violent-night-2', studioId: 2, time: '16:45', price: 45000 },
+    { movieId: 'hajatan-setan', studioId: 2, time: '20:30', price: 45000 },
+    { movieId: 'ambaleon', studioId: 3, time: '15:30', price: 75000 },
+    { movieId: 'avengers-doomsday', studioId: 3, time: '19:00', price: 75000 },
+    { movieId: 'violent-night-2', studioId: 3, time: '21:55', price: 75000 },
+  ],
+  // Pola 2: Dune: Part Three, 3726 MDPL, Pulang Kampung, Violent Night 2, Pocong Ngawi
+  [
+    { movieId: '3726-mdpl', studioId: 1, time: '11:00', price: 40000 },
+    { movieId: 'pulang-kampung', studioId: 1, time: '14:00', price: 40000 },
+    { movieId: 'pocong-ngawi', studioId: 1, time: '17:00', price: 40000 },
+    { movieId: 'violent-night-2', studioId: 1, time: '19:30', price: 40000 },
+    { movieId: 'dune-part-three', studioId: 2, time: '13:00', price: 45000 },
+    { movieId: 'pulang-kampung', studioId: 2, time: '16:15', price: 45000 },
+    { movieId: 'violent-night-2', studioId: 2, time: '21:00', price: 45000 },
+    { movieId: '3726-mdpl', studioId: 3, time: '14:30', price: 75000 },
+    { movieId: 'dune-part-three', studioId: 3, time: '18:30', price: 75000 },
+    { movieId: 'pocong-ngawi', studioId: 3, time: '21:30', price: 75000 },
+  ],
 ];
+
+const SCHEDULE_EPOCH_DAY = Math.floor(Date.parse('2026-12-22T00:00:00Z') / 86400000);
+const SCHEDULE_SEED_VERSION = 2;
+
+function slotsForDate(dateStr) {
+  const dayNum = Math.floor(Date.parse(`${dateStr}T00:00:00Z`) / 86400000);
+  const idx = (((dayNum - SCHEDULE_EPOCH_DAY) % SCHEDULE_TEMPLATES.length) + SCHEDULE_TEMPLATES.length) % SCHEDULE_TEMPLATES.length;
+  return SCHEDULE_TEMPLATES[idx];
+}
 
 function jakartaDateOffset(days = 0) {
   const now = new Date(Date.now() + days * 86400000);
@@ -240,44 +273,85 @@ async function ensureCatalogSeeded() {
       await rBatch.commit();
     }
 
-    // Seed rolling 3-day showtimes
+    // Seed rolling 3-day varied showtimes (+ one-time migration from v1 repeated schedule)
     const dates = [jakartaDateOffset(0), jakartaDateOffset(1), jakartaDateOffset(2)];
+    const seedMetaRef = db.collection('meta').doc('seed');
+    const seedMetaSnap = await seedMetaRef.get();
+    const needsScheduleMigration =
+      !seedMetaSnap.exists || seedMetaSnap.data()?.scheduleVersion !== SCHEDULE_SEED_VERSION;
+
     const existingShowtimesSnap = await db
       .collection('showtimes')
       .where('date', '>=', today)
       .get();
-    const existingIds = new Set(existingShowtimesSnap.docs.map((d) => d.id));
+    const existingById = new Map(existingShowtimesSnap.docs.map((d) => [d.id, d.data()]));
 
-    let batch = db.batch();
-    let ops = 0;
+    const expectedIds = new Set();
+    const desiredSlots = [];
     for (const date of dates) {
-      for (const slot of DAILY_SLOTS) {
+      for (const slot of slotsForDate(date)) {
         const movie = movieMap.get(slot.movieId);
         if (!movie) continue;
         const id = `${date}_s${slot.studioId}_${slot.time.replace(':', '')}`;
-        if (existingIds.has(id)) continue;
-        const studio = STUDIOS[slot.studioId];
-        batch.set(db.collection('showtimes').doc(id), {
-          movieId: movie.id,
-          movieTitle: movie.title,
-          studioId: studio.id,
-          studioName: studio.name,
-          studioType: studio.type,
-          date,
-          time: slot.time,
-          price: slot.price,
-          capacity: ALL_SEATS.length,
-          bookedSeats: [],
-        });
-        ops++;
-        if (ops >= 400) {
-          await batch.commit();
-          batch = db.batch();
-          ops = 0;
+        expectedIds.add(id);
+        desiredSlots.push({ id, date, slot, movie });
+      }
+    }
+
+    let batch = db.batch();
+    let ops = 0;
+    const flushBatch = async () => {
+      if (ops > 0) {
+        await batch.commit();
+        batch = db.batch();
+        ops = 0;
+      }
+    };
+
+    if (needsScheduleMigration) {
+      for (const d of existingShowtimesSnap.docs) {
+        const data = d.data();
+        const hasBookings = Array.isArray(data.bookedSeats) && data.bookedSeats.length > 0;
+        if (!expectedIds.has(d.id) && !hasBookings) {
+          batch.delete(d.ref);
+          ops++;
+          if (ops >= 400) await flushBatch();
         }
       }
     }
-    if (ops > 0) await batch.commit();
+
+    for (const { id, date, slot, movie } of desiredSlots) {
+      const existing = existingById.get(id);
+      if (existing) {
+        const hasBookings = Array.isArray(existing.bookedSeats) && existing.bookedSeats.length > 0;
+        if (!needsScheduleMigration || hasBookings) continue;
+      }
+      const studio = STUDIOS[slot.studioId];
+      batch.set(db.collection('showtimes').doc(id), {
+        movieId: movie.id,
+        movieTitle: movie.title,
+        studioId: studio.id,
+        studioName: studio.name,
+        studioType: studio.type,
+        date,
+        time: slot.time,
+        price: slot.price,
+        capacity: ALL_SEATS.length,
+        bookedSeats: [],
+      });
+      ops++;
+      if (ops >= 400) await flushBatch();
+    }
+
+    if (needsScheduleMigration) {
+      batch.set(
+        seedMetaRef,
+        { scheduleVersion: SCHEDULE_SEED_VERSION, updatedAt: Date.now() },
+        { merge: true },
+      );
+      ops++;
+    }
+    await flushBatch();
 
     // Seed 2 demo orders for Admin Report & Orders table if orders collection is empty
     const ordersSnap = await db.collection('orders').limit(1).get();

@@ -658,7 +658,7 @@ function renderSlider(catalog) {
   if (state.slideIndex >= catalog.length) state.slideIndex = 0;
 
   sec.innerHTML = `
-    <div class="slider-wrap ${state.slidePaused ? 'is-paused' : ''}" id="slider-wrap">
+    <div class="slider-wrap" id="slider-wrap">
       <div class="slider" id="slider" role="region" aria-roledescription="carousel" aria-label="Film unggulan sedang tayang">
         ${catalog
           .map(
@@ -693,22 +693,21 @@ function renderSlider(catalog) {
             )
             .join('')}
         </div>
-        ${
-          catalog.length > 1
-            ? `<button type="button" class="slider-pause" id="slide-pause" aria-label="${state.slidePaused ? 'Lanjutkan putar otomatis' : 'Jeda putar otomatis'}">${state.slidePaused ? '▶' : '⏸'}</button>`
-            : ''
-        }
       </div>
     </div>
   `;
 
+  const wrap = sec.querySelector('#slider-wrap');
+  wrap?.addEventListener('mouseenter', () => {
+    state.slidePaused = true;
+    wrap.classList.add('is-paused');
+  });
+  wrap?.addEventListener('mouseleave', () => {
+    state.slidePaused = false;
+    wrap.classList.remove('is-paused');
+  });
   sec.querySelector('#slide-prev')?.addEventListener('click', () => stepSlide(-1, catalog.length));
   sec.querySelector('#slide-next')?.addEventListener('click', () => stepSlide(1, catalog.length));
-  sec.querySelector('#slide-pause')?.addEventListener('click', () => {
-    state.slidePaused = !state.slidePaused;
-    renderSlider(activeCatalog());
-    resetSlideTimer();
-  });
   sec.querySelectorAll('[data-slide]').forEach((btn) => {
     btn.addEventListener('click', () => {
       state.slideIndex = Number(btn.dataset.slide);
@@ -731,8 +730,8 @@ function stepSlide(delta, total) {
 function resetSlideTimer() {
   if (state.slideTimer) clearInterval(state.slideTimer);
   state.slideTimer = null;
-  if (state.slidePaused) return;
   state.slideTimer = setInterval(() => {
+    if (state.slidePaused) return;
     const cat = activeCatalog();
     if (cat.length > 1) {
       state.slideIndex = (state.slideIndex + 1) % cat.length;
@@ -744,7 +743,7 @@ function resetSlideTimer() {
 // --- Rendering: Filters & Movie Grid ---
 function syncFilterMenus(catalog) {
   const genres = [...new Set(catalog.map((m) => m.genre))].sort();
-  const ratings = [...new Set(catalog.map((m) => m.ageRating))].sort();
+  const ratings = [...new Set(catalog.map((m) => m.ageRating).filter((r) => r && r.toUpperCase() !== 'SU'))].sort();
   const dates = [...new Set(catalog.flatMap((m) => Object.keys(m.perTanggal)))].sort();
 
   const fillMenu = (id, allLabel, items, currentVal) => {

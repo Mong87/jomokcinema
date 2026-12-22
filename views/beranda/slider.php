@@ -27,9 +27,6 @@
         <button type="button" class="<?= $idx === 0 ? 'on' : '' ?>" data-slide="<?= $idx ?>" aria-label="Pilih film <?= e($f['info']['judul']) ?>"></button>
       <?php endforeach; ?>
     </div>
-    <?php if (count($film) > 1): ?>
-      <button type="button" class="slider-pause" id="slider-pause" aria-label="Jeda putar otomatis"><?= ikon('pause', 'ic-sm') ?></button>
-    <?php endif; ?>
   </div>
 </div>
 <?php endif; ?>
