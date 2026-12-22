@@ -1,78 +1,90 @@
 # JOMOKCINEMA
 
-Sistem pemesanan tiket bioskop berbasis web (PHP + MySQL/MariaDB) dengan dua role: **admin** dan **client**.
+> 🌐 **English** | [Bahasa Indonesia](README.id.md)
 
-## Cara menjalankan
+A web-based cinema ticket booking system (**PHP + MySQL/MariaDB**) with two user roles: **admin** and **client**.
 
-**Windows + XAMPP** (PHP 7.4 ke atas)
-1. Buka XAMPP Control Panel, Start **Apache** dan **MySQL**.
-2. Salin folder `jomokcinema` ke `C:\xampp\htdocs\`.
-3. Import database. HeidiSQL: host `127.0.0.1`, user `root`, password kosong, tab Query, File > Load SQL file, pilih `database/jomokcinema.sql`, tekan F9. Atau lewat http://localhost/phpmyadmin tab Import. Database `db_jomokcinema` dibuat otomatis.
-4. Buka http://localhost/jomokcinema/
+## Getting Started
 
-**Laragon**: salin ke `C:\laragon\www\jomokcinema`, Start All, import SQL yang sama, buka http://localhost/jomokcinema/
+**Windows + XAMPP** (PHP 7.4 or higher)
+1. Open the XAMPP Control Panel and start **Apache** and **MySQL**.
+2. Copy the `jomokcinema` folder into `C:\xampp\htdocs\`.
+3. Import the database:
+   - **HeidiSQL**: host `127.0.0.1`, user `root`, empty password → open the **Query** tab → **File > Load SQL file** → select `database/jomokcinema.sql` → press **F9**.
+   - **phpMyAdmin**: open `http://localhost/phpmyadmin`, go to the **Import** tab, and import `database/jomokcinema.sql`.
+   - The `db_jomokcinema` database is created automatically.
+4. Open `http://localhost/jomokcinema/` in your browser.
 
-Kalau user, password, atau port MySQL kamu berbeda, ubah di `app/config.php`.
+**Laragon**: copy the folder to `C:\laragon\www\jomokcinema`, click **Start All**, import the same SQL file, and open `http://localhost/jomokcinema/`.
 
-## Akun demo
+If your MySQL username, password, or port differs, update them in `app/config.php`.
+
+## Demo Accounts
+
 | Role | Email | Password |
 |---|---|---|
-| Admin | admin@jomokcinema.com | admin123 |
-| Client | client@jomokcinema.com | client123 |
+| Admin | `admin@jomokcinema.com` | `admin123` |
+| Client | `client@jomokcinema.com` | `client123` |
 
-Client baru bisa daftar sendiri lewat tombol Daftar.
+New clients can also self-register via the **Daftar** (Register) button.
 
-## Alur dan hak akses
-- **Client**: lihat film, pilih kursi, bayar, terima e-ticket, lihat Pesanan Saya dan notifikasi.
-- **Admin**: Panel Admin (film, jadwal, studio, metode bayar, akun, pesanan, konfirmasi pembayaran tunai) Laporan penjualan (per film, per bulan, per hari), dan Log Notifikasi.
-- Pesanan menahan kursi selama 15 menit. Lewat batas itu pesanan batal otomatis dan kursi bebas lagi.
+## User Flows & Permissions
 
-## Simulasi pembayaran
-- **QRIS**: QR unik per pesanan. Scan dari HP (satu Wi-Fi dengan laptop, buka situs lewat IP laptop, mis. `http://192.168.1.5/jomokcinema/`) atau klik "Buka simulator JomokPay". Masukkan PIN `123456`.
-- **Transfer (Virtual Account)**: salin nomor VA, tempel di simulator m-banking, masukkan PIN `123456`.
-- **Tunai**: tunjukkan kode ke admin, admin mengubah status pesanan jadi lunas di panel.
-- Halaman checkout mengecek status tiap 3 detik, begitu lunas langsung pindah ke e-ticket.
+- **Client**: browse movies, pick seats, pay, receive an e-ticket, and view *Pesanan Saya* (My Orders) and notifications.
+- **Admin**: access the Admin Panel (manage movies, showtimes, studios, payment methods, accounts, orders, and confirm cash payments), Sales Reports (by movie, month, and day), and Notification Logs.
+- Pending orders hold selected seats for **15 minutes**. After expiration, unpaid orders are automatically canceled and seats are released.
 
-## Notifikasi nyata
-Notifikasi dalam aplikasi (ikon lonceng) selalu jalan. Agar email dan WhatsApp benar-benar terkirim, isi `app/config.php`:
-- `$wa_token`: token Fonnte (fonnte.com, hubungkan nomor WhatsApp dengan scan QR).
-- `$smtp_user` dan `$smtp_pass`: akun Gmail dan Sandi Aplikasi 16 digit (Akun Google > Keamanan > Verifikasi 2 langkah > Sandi aplikasi).
+## Payment Simulation
 
-Selama kosong, email dan WA tercatat "gagal" di Log Notifikasi, dan tombol "Kirim ke WhatsApp/Email" di e-ticket tetap bisa dipakai.
+- **QRIS**: generates a unique QR code per order. Scan from a phone (connected to the same Wi-Fi, visiting the laptop's LAN IP such as `http://192.168.1.5/jomokcinema/`) or click **"Buka simulator JomokPay"**. Enter PIN `123456`.
+- **Bank Transfer (Virtual Account)**: copy the VA number, paste it into the m-banking simulator, and enter PIN `123456`.
+- **Cash**: show the payment code to an admin to mark the order as paid in the Admin Panel.
+- The checkout page polls payment status every **3 seconds** and redirects automatically to the e-ticket once paid.
 
-## Fitur tambahan
-- **Filter film** di beranda: dropdown genre, kalender tanggal (hanya hari yang punya jadwal bisa dipilih), rating usia (13+, 17+, dst.), dan rating bintang, plus tombol Reset.
-- **Rating bintang**: client yang tiketnya sudah lunas bisa memberi 1 sampai 5 bintang di halaman Pesanan Saya atau E-Ticket (satu rating per film, bisa diubah). Rata-ratanya tampil di kartu film. Kalau database sudah terlanjur diimport, jalankan `database/migrasi_rating_bintang.sql` (HeidiSQL: File > Load SQL file > F9), data lain tidak terhapus.
-- **Logo**: taruh gambar di `assets/img/logo.png` (atau `.jpg`, `.webp`, `.svg`) dan otomatis dipakai di navbar dan tab browser. File bawaannya `logo.svg`.
-- **Laporan admin** (menu Laporan): per film, per bulan, dan per hari. Hanya pesanan lunas, dihitung per tanggal bayar, bisa dicetak atau disimpan sebagai PDF.
-- **Lupa password**: tautan reset berlaku 30 menit, dikirim lewat email dan WhatsApp (butuh kredensial di `app/config.php`). Selama kredensial kosong dan `tampilkan_tautan_reset` bernilai `true`, tautannya ditampilkan di layar sebagai mode demo. Isi `false` kalau dipakai di server sungguhan, dan ganti `kunci_rahasia` dengan teks acakmu sendiri.
-- **Tampilkan/sembunyikan password** lewat ikon mata di semua kolom password.
+## Real Notifications
 
-## Struktur
-```
+In-app notifications (bell icon) always work out of the box. To send real emails and WhatsApp messages, configure `app/config.php`:
+- `wa_token`: Fonnte API token (`fonnte.com`, link your WhatsApp number by scanning the QR code).
+- `smtp.user` and `smtp.pass`: Gmail address and 16-character App Password (Google Account > Security > 2-Step Verification > App Passwords).
+
+While left blank, email and WhatsApp deliveries are logged as `"gagal"` (failed) in Notification Logs, and the **"Kirim ke WhatsApp/Email"** buttons on the e-ticket remain usable.
+
+## Additional Features
+
+- **Homepage Movie Filters**: filter by genre, showtime date calendar (only dates with active schedules are selectable), age rating (`SU`, `13+`, `17+`), and star rating, plus a **Reset** button.
+- **Star Ratings**: clients with paid tickets can rate movies from 1 to 5 stars on the *Pesanan Saya* or *E-Ticket* page (one rating per movie, editable). Average ratings appear on movie cards. If you already imported an older database, run `database/migrasi_rating_bintang.sql` (HeidiSQL: File > Load SQL file > F9) without deleting existing data.
+- **Custom Logo**: place an image at `assets/img/logo.png` (or `.jpg`, `.webp`, `.svg`) and it will automatically be used in the navbar and browser tab. The default file is `logo.svg`.
+- **Admin Reports** (*Laporan* menu): revenue and tickets sold by movie, month, and day (paid orders only, grouped by payment date), printable or exportable to PDF.
+- **Forgot Password**: reset links expire in 30 minutes and are sent via email/WhatsApp (requires credentials in `app/config.php`). While credentials are blank and `tampilkan_tautan_reset` is `true`, the reset link is shown on-screen in demo mode. Set it to `false` in production and replace `kunci_rahasia` with your own random secret.
+- **Password Visibility Toggle**: eye icon on all password inputs to show/hide typed passwords.
+
+## Project Structure
+
+```text
 jomokcinema/
-├─ index.php          beranda (publik)
-├─ auth/              login, daftar, logout, lupa_password, reset_password
-├─ client/            pesan, buat_pesanan, checkout, tiket, riwayat, notifikasi, beri_rating
-├─ admin/             index (panel admin), laporan, log_notifikasi
-├─ pembayaran/        simulator JomokPay
-├─ api/               kursi, status (JSON untuk pembaruan otomatis)
-├─ app/               logika aplikasi, tidak dibuka lewat browser
-│  ├─ config.php      semua pengaturan: database, PIN, email, WhatsApp
-│  ├─ bootstrap.php   pintu masuk tunggal
+├─ index.php          public homepage
+├─ auth/              login, register, logout, forgot password, reset password
+├─ client/            seat booking, order creation, checkout, e-ticket, history, notifications, rating
+├─ admin/             admin panel, sales reports, notification logs
+├─ pembayaran/        JomokPay payment simulator
+├─ api/               seats & payment status JSON endpoints for live updates
+├─ app/               application logic (not directly accessed via browser)
+│  ├─ config.php      central config: database, simulator PIN, email, WhatsApp
+│  ├─ bootstrap.php   single application entry point
 │  ├─ helpers.php, poster.php, database.php, auth.php
-│  ├─ repositories/   query SQL per entitas: film, jadwal, pesanan, akun, notifikasi, laporan, rating
-│  ├─ services/       aturan bisnis: pembayaran, tiket, reset password, pengirim email/WhatsApp
-│  └─ aksi_admin.php  aksi form di panel admin
-├─ views/             tampilan HTML: layout, per halaman, email
-├─ assets/            css, js, poster, img (logo)
-├─ database/          jomokcinema.sql
-└─ dokumentasi/       ERD dan LRS
+│  ├─ repositories/   SQL queries per entity: film, jadwal, pesanan, akun, notifikasi, laporan, rating
+│  ├─ services/       business rules: payment, ticketing, password reset, email/WhatsApp sender
+│  └─ aksi_admin.php  admin panel form handlers
+├─ views/             HTML templates: layout, pages, emails
+├─ assets/            CSS, JS, movie posters, logo images
+├─ database/          jomokcinema.sql & migration SQL
+└─ dokumentasi/       ERD and LRS diagrams
 ```
 
-Aturan alur kode: halaman (folder `auth`, `client`, `admin`, `api`) hanya membaca input, memanggil `app/`, lalu menampilkan `views/`. SQL hanya ada di `app/repositories` dan `app/services`, HTML hanya di `views/`, logika JavaScript di `assets/js/`.
+**Code organization rule**: page controllers (`auth/`, `client/`, `admin/`, `api/`) only read input, call `app/`, and render `views/`. SQL queries live strictly in `app/repositories/` and `app/services/`, HTML lives in `views/`, and client-side logic lives in `assets/js/`.
 
-## Masalah umum
-- "Koneksi database gagal": MySQL belum Start, SQL belum diimport, atau password di `app/config.php` tidak cocok.
-- Apache tidak mau Start: port 80 dipakai program lain (Skype, IIS). Ganti port Apache atau matikan program itu.
-- QR tidak terbuka di HP: pakai IP laptop (bukan `localhost`) dan izinkan Apache di Windows Firewall.
+## Troubleshooting
+
+- **"Koneksi database gagal" (Database connection failed)**: ensure MySQL is running, `database/jomokcinema.sql` has been imported, and credentials in `app/config.php` match your setup.
+- **Apache won't start**: port 80 is occupied by another service (e.g., Skype, IIS). Change Apache's port or stop the conflicting service.
+- **QR code doesn't open on phone**: access the site using your laptop's LAN IP (not `localhost`) and allow Apache through Windows Firewall.
