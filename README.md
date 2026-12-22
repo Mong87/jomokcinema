@@ -22,12 +22,20 @@ If your MySQL username, password, or port differs, update them in `app/config.ph
 
 ## Demo Accounts
 
+**Local (XAMPP / Laragon — PHP + MySQL):**
+
 | Role | Email | Password |
 |---|---|---|
 | Admin | `admin@jomokcinema.com` | `admin123` |
 | Client | `client@jomokcinema.com` | `client123` |
 
 New clients can also self-register via the **Daftar** (Register) button.
+
+**Live Cloud Demo:**
+- Uses one-click **Google Sign-In** (no password registration required).
+- Signing in with the registered owner Google account unlocks the **Admin Panel** (*Film*, *Jadwal*, *Pesanan*, *Laporan*) plus a 1-click **Mode Client Demo** switcher in the navbar to preview the buyer flow without switching accounts.
+- Any other Google account signs in automatically as a **Client**.
+- Includes an interactive **Cinema Locations** map (*Ngawi*, *Jakarta*, *Surabaya*), visual calendar date filter, and pre-seeded demo star ratings.
 
 ## User Flows & Permissions
 

@@ -18,12 +18,21 @@ Sistem pemesanan tiket bioskop berbasis web (**PHP + MySQL/MariaDB** untuk lokal
 Kalau user, password, atau port MySQL kamu berbeda, ubah di `app/config.php`.
 
 ## Akun demo
+
+**Lokal (XAMPP / Laragon — PHP + MySQL):**
+
 | Role | Email | Password |
 |---|---|---|
 | Admin | admin@jomokcinema.com | admin123 |
 | Client | client@jomokcinema.com | client123 |
 
 Client baru bisa daftar sendiri lewat tombol Daftar.
+
+**Demo Live Cloud:**
+- Menggunakan **Masuk dengan Google** sekali klik (tanpa daftar password manual).
+- Masuk dengan akun Google pemilik/admin yang terdaftar akan membuka **Panel Admin** (*Film*, *Jadwal*, *Pesanan*, *Laporan*) sekaligus tombol **Mode Client Demo** di navbar untuk mencoba tampilan pembeli tanpa perlu ganti akun.
+- Akun Google lainnya otomatis masuk sebagai **Client**.
+- Dilengkapi peta interaktif **Lokasi Bioskop** (*Ngawi*, *Jakarta*, *Surabaya*), filter kalender bulanan visual, serta rating bintang demo.
 
 ## Alur dan hak akses
 - **Client**: lihat film, pilih kursi, bayar, terima e-ticket, lihat Pesanan Saya dan notifikasi.

@@ -1,10 +1,18 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { initializeApp, getApps } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+try {
+  process.loadEnvFile?.(path.join(__dirname, '.env'));
+} catch (err) {
+  if (err?.code !== 'ENOENT') throw err;
+}
 
 const firebaseConfig = JSON.parse(
   fs.readFileSync(path.resolve('firebase-applet-config.json'), 'utf8'),
@@ -47,6 +55,7 @@ const SEED_MOVIES = [
     synopsis:
       'Saat ambisi Doctor Doom memicu tabrakan tiga semesta, para Avengers, Fantastic Four, dan X-Men terpaksa bersatu demi menghentikan kehancuran multiverse.',
     poster: '/assets/posters/avengers-doomsday.jpg',
+    demoStars: 5,
   },
   {
     id: 'dune-part-three',
@@ -57,6 +66,7 @@ const SEED_MOVIES = [
     synopsis:
       'Babak penutup trilogi Denis Villeneuve: Kaisar Paul Atreides menghadapi konsekuensi kekuasaan mutlak, pemberontakan yang memanas, dan konspirasi gelap untuk menggulingkannya.',
     poster: '/assets/posters/dune-part-three.jpg',
+    demoStars: 5,
   },
   {
     id: '3726-mdpl',
@@ -67,6 +77,7 @@ const SEED_MOVIES = [
     synopsis:
       'Setelah empat tahun memendam rasa, Rangga memberanikan diri menyatakan cinta kepada Andini di Puncak Rinjani, namun sosok dari masa lalu kembali menagih kesempatan kedua.',
     poster: '/assets/posters/3726-mdpl.jpg',
+    demoStars: 4,
   },
   {
     id: 'pulang-kampung',
@@ -77,6 +88,7 @@ const SEED_MOVIES = [
     synopsis:
       'Daniel, pemuda Batak kelahiran Jakarta, terpaksa pulang ke Danau Toba untuk belajar budaya demi perintah ayahnya, namun justru jatuh cinta pada sepupunya, Uli.',
     poster: '/assets/posters/pulang-kampung.jpg',
+    demoStars: 4,
   },
   {
     id: 'hajatan-setan',
@@ -87,6 +99,7 @@ const SEED_MOVIES = [
     synopsis:
       'Misteri kelam dan ritual tradisi berdarah di sebuah desa di Jawa menuntut tumbal manusia, membuka rahasia turun-temurun yang memicu teror supranatural mengancam nyawa.',
     poster: '/assets/posters/hajatan-setan.jpg',
+    demoStars: 3,
   },
   {
     id: 'violent-night-2',
@@ -97,6 +110,7 @@ const SEED_MOVIES = [
     synopsis:
       'Santa Claus bersama Mrs. Claus kembali beraksi di malam Natal yang penuh kekacauan brutal, memadukan humor gelap dan pertempuran sadis demi menyelamatkan liburan.',
     poster: '/assets/posters/violent-night-2.jpg',
+    demoStars: 4,
   },
   {
     id: 'ambaleon',
@@ -107,6 +121,7 @@ const SEED_MOVIES = [
     synopsis:
       'Diangkat dari legenda penaklukan epik, Kaisar Ambaleon menunggangi kuda perang menembus badai salju demi menyatukan kekaisaran Ngawi dan menaklukkan Eropa dengan taktik paling tak terduga.',
     poster: '/assets/posters/ambaleon.jpg',
+    demoStars: 5,
   },
   {
     id: 'pocong-ngawi',
@@ -117,6 +132,7 @@ const SEED_MOVIES = [
     synopsis:
       'Warga sebuah kampung terpencil di Ngawi gempar diteror pocong berkain kafan merah yang kerap menjulurkan lidah di kegelapan malam, memaksa sekelompok pemuda nekat menguak misteri di balik tawa seramnya.',
     poster: '/assets/posters/pocong-ngawi.jpg',
+    demoStars: 5,
   },
 ];
 
@@ -152,11 +168,13 @@ function jakartaDateOffset(days = 0) {
 }
 
 function slugify(str) {
-  return String(str || '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '')
-    .slice(0, 60) || `film-${Date.now()}`;
+  return (
+    String(str || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '')
+      .slice(0, 60) || `film-${Date.now()}`
+  );
 }
 
 function sanitizePoster(poster) {
@@ -205,6 +223,24 @@ async function ensureCatalogSeeded() {
       }
     }
 
+    // Seed demo star ratings once if ratings collection is empty
+    const ratingsSnap = await db.collection('ratings').limit(1).get();
+    if (ratingsSnap.empty) {
+      const rBatch = db.batch();
+      const now = Date.now();
+      for (const m of SEED_MOVIES) {
+        if (!movieMap.has(m.id)) continue;
+        rBatch.set(db.collection('ratings').doc(`demo_${m.id}`), {
+          ownerId: 'demo-client',
+          movieId: m.id,
+          stars: m.demoStars,
+          updatedAt: now,
+        });
+      }
+      await rBatch.commit();
+    }
+
+    // Seed rolling 3-day showtimes
     const dates = [jakartaDateOffset(0), jakartaDateOffset(1), jakartaDateOffset(2)];
     const existingShowtimesSnap = await db
       .collection('showtimes')
@@ -242,6 +278,72 @@ async function ensureCatalogSeeded() {
       }
     }
     if (ops > 0) await batch.commit();
+
+    // Seed 2 demo orders for Admin Report & Orders table if orders collection is empty
+    const ordersSnap = await db.collection('orders').limit(1).get();
+    if (ordersSnap.empty) {
+      const now = Date.now();
+      const demoSt1 = `${today}_s1_1230`;
+      const demoSt2 = `${today}_s2_2015`;
+      const oBatch = db.batch();
+      oBatch.set(db.collection('orders').doc('demo-order-1'), {
+        ownerId: 'demo-client',
+        ownerName: 'Andi Pratama (Demo)',
+        ownerEmail: 'andi@example.com',
+        showtimeId: demoSt1,
+        movieId: 'avengers-doomsday',
+        movieTitle: 'Avengers: Doomsday',
+        studioName: 'Studio 1',
+        studioType: 'Reguler',
+        date: today,
+        time: '12:30',
+        seats: ['A1', 'A2'],
+        ticketCodes: ['TKT000001', 'TKT000002'],
+        totalAmount: 80000,
+        paymentMethod: 'QRIS',
+        paymentCategory: 'qris',
+        paymentCode: 'JKDEMO0001',
+        paymentRef: 'REF000000001',
+        status: 'lunas',
+        expiresAt: now + SEAT_HOLD_MS,
+        createdAt: now - 3600000,
+        paidAt: now - 3500000,
+      });
+      oBatch.set(db.collection('orders').doc('demo-order-2'), {
+        ownerId: 'demo-client',
+        ownerName: 'Siti Rahma (Demo)',
+        ownerEmail: 'siti@example.com',
+        showtimeId: demoSt2,
+        movieId: 'dune-part-three',
+        movieTitle: 'Dune: Part Three',
+        studioName: 'Studio 2',
+        studioType: 'Reguler',
+        date: today,
+        time: '20:15',
+        seats: ['B3'],
+        ticketCodes: ['TKT000003'],
+        totalAmount: 45000,
+        paymentMethod: 'Transfer BCA',
+        paymentCategory: 'transfer',
+        paymentCode: 'JKDEMO0002',
+        paymentRef: 'REF000000002',
+        status: 'lunas',
+        expiresAt: now + SEAT_HOLD_MS,
+        createdAt: now - 1800000,
+        paidAt: now - 1700000,
+      });
+      if (movieMap.has('avengers-doomsday')) {
+        oBatch.update(db.collection('showtimes').doc(demoSt1), {
+          bookedSeats: FieldValue.arrayUnion('A1', 'A2'),
+        });
+      }
+      if (movieMap.has('dune-part-three')) {
+        oBatch.update(db.collection('showtimes').doc(demoSt2), {
+          bookedSeats: FieldValue.arrayUnion('B3'),
+        });
+      }
+      await oBatch.commit();
+    }
   })().catch((err) => {
     seedPromise = null;
     lastSeedDate = '';
@@ -596,18 +698,24 @@ app.post('/api/orders/:id/cancel', requireAuth, async (req, res) => {
 app.get('/api/admin/overview', requireAuth, requireAdmin, async (_req, res) => {
   try {
     await releaseExpiredOrders();
-    const [moviesSnap, ordersSnap] = await Promise.all([
+    const today = jakartaDateOffset(0);
+    const [moviesSnap, showtimesSnap, ordersSnap] = await Promise.all([
       db.collection('movies').get(),
+      db.collection('showtimes').where('date', '>=', today).get(),
       db.collection('orders').get(),
     ]);
     const movies = moviesSnap.docs
       .map((d) => ({ id: d.id, ...d.data() }))
       .sort((a, b) => a.title.localeCompare(b.title));
+    const showtimes = showtimesSnap.docs
+      .map((d) => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
     const orders = ordersSnap.docs
       .map((d) => ({ id: d.id, ...d.data() }))
       .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 
     const byMovie = {};
+    const byDate = {};
     let totalRevenue = 0;
     let totalTickets = 0;
     for (const o of orders) {
@@ -621,17 +729,26 @@ app.get('/api/admin/overview', requireAuth, requireAdmin, async (_req, res) => {
       }
       byMovie[o.movieTitle].tickets += tickets;
       byMovie[o.movieTitle].revenue += rev;
+
+      const dayKey = o.date || today;
+      if (!byDate[dayKey]) {
+        byDate[dayKey] = { date: dayKey, tickets: 0, revenue: 0 };
+      }
+      byDate[dayKey].tickets += tickets;
+      byDate[dayKey].revenue += rev;
     }
 
     res.json({
       movies,
-      orders: orders.slice(0, 50),
+      showtimes,
+      orders: orders.slice(0, 60),
       stats: {
         totalRevenue,
         totalTickets,
         paidOrders: orders.filter((o) => o.status === 'lunas').length,
         pendingOrders: orders.filter((o) => o.status === 'menunggu').length,
         byMovie: Object.values(byMovie).sort((a, b) => b.revenue - a.revenue),
+        byDate: Object.values(byDate).sort((a, b) => b.date.localeCompare(a.date)),
       },
     });
   } catch (err) {
@@ -719,7 +836,9 @@ app.put('/api/admin/movies/:id', requireAuth, requireAdmin, async (req, res) => 
       }
       await batch.commit();
     }
-    return res.json({ movie: { id: req.params.id, title, genre, durationMinutes, ageRating, synopsis, poster } });
+    return res.json({
+      movie: { id: req.params.id, title, genre, durationMinutes, ageRating, synopsis, poster },
+    });
   } catch (err) {
     console.error('Edit movie error:', err);
     return res.status(500).json({ error: 'Gagal mengubah film.' });
@@ -737,6 +856,59 @@ app.delete('/api/admin/movies/:id', requireAuth, requireAdmin, async (req, res) 
   } catch (err) {
     console.error('Delete movie error:', err);
     return res.status(500).json({ error: 'Gagal menghapus film.' });
+  }
+});
+
+app.post('/api/admin/showtimes', requireAuth, requireAdmin, async (req, res) => {
+  const movieId = String(req.body?.movieId || '').trim();
+  const studioId = Number(req.body?.studioId);
+  const date = String(req.body?.date || '').trim();
+  const time = String(req.body?.time || '').trim();
+  const price = Math.max(10000, Number(req.body?.price) || 40000);
+
+  if (!movieId || !STUDIOS[studioId] || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time)) {
+    return res.status(400).json({ error: 'Data jadwal tayang tidak valid.' });
+  }
+
+  try {
+    const movieSnap = await db.collection('movies').doc(movieId).get();
+    if (!movieSnap.exists) {
+      return res.status(404).json({ error: 'Film tidak ditemukan.' });
+    }
+    const studio = STUDIOS[studioId];
+    const id = `${date}_s${studioId}_${time.replace(':', '')}`;
+    const docRef = db.collection('showtimes').doc(id);
+    const existing = await docRef.get();
+    if (existing.exists) {
+      return res.status(409).json({ error: 'Studio sudah terisi pada tanggal dan jam tersebut.' });
+    }
+    const data = {
+      movieId,
+      movieTitle: movieSnap.data().title,
+      studioId: studio.id,
+      studioName: studio.name,
+      studioType: studio.type,
+      date,
+      time,
+      price,
+      capacity: ALL_SEATS.length,
+      bookedSeats: [],
+    };
+    await docRef.set(data);
+    return res.status(201).json({ showtime: { id, ...data } });
+  } catch (err) {
+    console.error('Add showtime error:', err);
+    return res.status(500).json({ error: 'Gagal menambahkan jadwal tayang.' });
+  }
+});
+
+app.delete('/api/admin/showtimes/:id', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    await db.collection('showtimes').doc(req.params.id).delete();
+    return res.json({ ok: true });
+  } catch (err) {
+    console.error('Delete showtime error:', err);
+    return res.status(500).json({ error: 'Gagal menghapus jadwal tayang.' });
   }
 });
 

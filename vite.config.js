@@ -3,6 +3,7 @@ import path from 'node:path';
 
 export default defineConfig({
   root: path.resolve('web'),
+  envDir: path.resolve('.'),
   publicDir: false,
   build: {
     outDir: path.resolve('dist'),

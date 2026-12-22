@@ -1,4 +1,4 @@
-/* Native <dialog> modal styling matching JOMOKCINEMA editorial dark theme */
+/* Native <dialog> modal & custom dropdown/calendar/map styling matching JOMOKCINEMA editorial dark theme */
 
 dialog.cinema-dialog {
   margin: auto;
@@ -18,7 +18,7 @@ dialog.cinema-dialog.dialog-narrow {
 }
 
 dialog.cinema-dialog.dialog-wide {
-  width: min(95vw, 1020px);
+  width: min(95vw, 1080px);
 }
 
 dialog.cinema-dialog:modal {
@@ -75,6 +75,104 @@ dialog.cinema-dialog::backdrop {
 
 .dialog-body {
   padding: 20px 22px 24px;
+}
+
+/* Custom Filter Dropdowns & Calendar Popup (works without Bootstrap JS) */
+.custom-dd {
+  position: relative;
+}
+
+.custom-dd-menu {
+  display: none;
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  min-width: 100%;
+  z-index: 40;
+}
+
+.custom-dd.is-open .custom-dd-menu {
+  display: block;
+}
+
+.kal-menu.custom-dd-menu {
+  min-width: 280px;
+}
+
+/* Lokasi Bioskop + Google Map */
+.cinema-map-wrap {
+  width: 100%;
+  height: 340px;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  background: var(--surface-2);
+}
+
+.branch-card {
+  width: 100%;
+  text-align: left;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 13px 15px;
+  color: var(--text);
+  cursor: pointer;
+  transition: border-color 0.18s ease, background 0.18s ease, transform 0.14s ease;
+}
+
+.branch-card:hover {
+  border-color: var(--line-strong);
+  background: var(--surface-hover);
+}
+
+.branch-card.is-active {
+  border-color: var(--gold);
+  background: rgba(230, 184, 92, 0.09);
+}
+
+.branch-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--gold-soft);
+  border: 1px solid rgba(230, 184, 92, 0.35);
+  color: var(--gold);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.branch-pill:hover {
+  background: rgba(230, 184, 92, 0.22);
+}
+
+.admin-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 12px;
+  margin-bottom: 18px;
+}
+
+.admin-tab-btn {
+  border: 1px solid var(--line-strong);
+  background: var(--surface-2);
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.admin-tab-btn.is-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
 }
 
 .auth-banner {
@@ -202,10 +300,11 @@ dialog.cinema-dialog::backdrop {
 }
 
 @media print {
-  body > *:not(#modal-tiket) {
+  body > *:not(#modal-tiket):not(#modal-admin) {
     display: none !important;
   }
-  dialog#modal-tiket {
+  dialog#modal-tiket[open],
+  dialog#modal-admin[open] {
     position: static;
     border: none;
     box-shadow: none;

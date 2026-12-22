@@ -15,9 +15,14 @@
 <body>
   <nav class="navbar navbar-dark mb-4 no-print" id="site-nav">
     <div class="container">
-      <a class="navbar-brand" href="/" title="JOMOKCINEMA">
-        <img src="/assets/img/logo.svg" alt="JOMOKCINEMA" class="logo-situs">
-      </a>
+      <div class="d-flex align-items-center gap-3 flex-wrap">
+        <a class="navbar-brand me-0" href="/" title="JOMOKCINEMA">
+          <img src="/assets/img/logo.svg" alt="JOMOKCINEMA" class="logo-situs">
+        </a>
+        <button type="button" class="branch-pill" id="nav-branch-pill" title="Lihat lokasi bioskop">
+          📍 <span id="nav-branch-name">JOMOKCINEMA Ngawi</span>
+        </button>
+      </div>
       <div class="d-flex align-items-center gap-2 flex-wrap" id="nav-actions"></div>
     </div>
   </nav>
@@ -32,7 +37,7 @@
     <!-- Section Head -->
     <div class="section-head">
       <div>
-        <div class="section-kicker">🎬 Jadwal Bioskop</div>
+        <div class="section-kicker">🎬 Jadwal Bioskop · <span id="active-branch-kicker">JOMOKCINEMA Ngawi</span></div>
         <h3 class="fw-bold mb-0">Film Sedang Tayang</h3>
       </div>
       <div class="small text-muted d-flex align-items-center gap-3">
@@ -41,35 +46,57 @@
       </div>
     </div>
 
-    <!-- Filter Bar -->
+    <!-- Filter Bar (matching original custom dropdowns + visual calendar picker) -->
     <div class="card-dark filter-bar p-3 mb-4" id="filter-film">
       <div class="row g-3">
         <div class="col-12 col-sm-6 col-lg-3">
-          <label class="filter-judul" for="f-genre">Genre</label>
-          <select id="f-genre" class="form-select form-select-sm bg-dark text-light border-secondary">
-            <option value="">Semua genre</option>
-          </select>
+          <label class="filter-judul">🎬 Genre</label>
+          <div class="custom-dd" data-dd="genre">
+            <button type="button" class="btn filter-btn dropdown-toggle w-100 text-start" aria-expanded="false">
+              <span class="filter-nilai text-truncate">Semua genre</span>
+            </button>
+            <ul class="filter-menu custom-dd-menu list-unstyled mb-0" id="dd-genre-menu"></ul>
+          </div>
         </div>
+
         <div class="col-12 col-sm-6 col-lg-3">
-          <label class="filter-judul" for="f-tanggal">Tanggal</label>
-          <select id="f-tanggal" class="form-select form-select-sm bg-dark text-light border-secondary">
-            <option value="">Semua tanggal</option>
-          </select>
+          <label class="filter-judul">📅 Tanggal</label>
+          <div class="custom-dd" data-dd="tanggal">
+            <button type="button" class="btn filter-btn dropdown-toggle w-100 text-start" aria-expanded="false">
+              <span class="d-inline-flex align-items-center gap-2 text-truncate">
+                <span class="text-warning">📅</span>
+                <span class="filter-nilai text-truncate">Semua tanggal</span>
+              </span>
+            </button>
+            <div class="filter-menu kal-menu custom-dd-menu">
+              <div id="kalender-widget"></div>
+            </div>
+          </div>
         </div>
+
         <div class="col-12 col-sm-6 col-lg-3">
-          <label class="filter-judul" for="f-rating">Rating usia</label>
-          <select id="f-rating" class="form-select form-select-sm bg-dark text-light border-secondary">
-            <option value="">Semua usia</option>
-          </select>
+          <label class="filter-judul">🛡 Rating usia</label>
+          <div class="custom-dd" data-dd="rating">
+            <button type="button" class="btn filter-btn dropdown-toggle w-100 text-start" aria-expanded="false">
+              <span class="filter-nilai text-truncate">Semua usia</span>
+            </button>
+            <ul class="filter-menu custom-dd-menu list-unstyled mb-0" id="dd-rating-menu"></ul>
+          </div>
         </div>
+
         <div class="col-12 col-sm-6 col-lg-3">
-          <label class="filter-judul" for="f-bintang">Rating bintang</label>
-          <select id="f-bintang" class="form-select form-select-sm bg-dark text-light border-secondary">
-            <option value="">Semua bintang</option>
-            <option value="4">4 bintang ke atas</option>
-            <option value="3">3 bintang ke atas</option>
-            <option value="2">2 bintang ke atas</option>
-          </select>
+          <label class="filter-judul">★ Rating bintang</label>
+          <div class="custom-dd" data-dd="bintang">
+            <button type="button" class="btn filter-btn dropdown-toggle w-100 text-start" aria-expanded="false">
+              <span class="filter-nilai text-truncate">Semua bintang</span>
+            </button>
+            <ul class="filter-menu custom-dd-menu list-unstyled mb-0" id="dd-bintang-menu">
+              <li><button type="button" class="dropdown-item active" data-val="">Semua bintang</button></li>
+              <li><button type="button" class="dropdown-item" data-val="4">4 bintang ke atas</button></li>
+              <li><button type="button" class="dropdown-item" data-val="3">3 bintang ke atas</button></li>
+              <li><button type="button" class="dropdown-item" data-val="2">2 bintang ke atas</button></li>
+            </ul>
+          </div>
         </div>
       </div>
     </div>
@@ -79,11 +106,58 @@
     <div id="film-kosong" class="card-dark p-4 text-center text-muted mt-3 d-none">
       Tidak ada film yang cocok dengan filter ini.
     </div>
+
+    <!-- Lokasi Bioskop Section -->
+    <section id="lokasi-bioskop" class="mt-5 pt-3">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker">📍 Lokasi & Cabang</div>
+          <h3 class="fw-bold mb-0">Lokasi Bioskop JOMOKCINEMA</h3>
+        </div>
+        <a id="btn-open-gmaps" href="https://www.google.com/maps/search/?api=1&query=-7.410556,111.457778" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-light rounded-pill">
+          ↗ Petunjuk Arah di Google Maps
+        </a>
+      </div>
+
+      <div class="card-dark p-3 p-md-4">
+        <div class="row g-4 align-items-stretch">
+          <div class="col-lg-5 d-flex flex-column gap-2" id="branch-list"></div>
+          <div class="col-lg-7">
+            <div id="maps-error-banner" class="alert alert-warning d-none mb-2" role="alert"></div>
+            <div id="cinema-map" class="cinema-map-wrap"></div>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
 
   <footer class="container py-4 mt-4 border-top border-secondary border-opacity-25 text-center text-muted small no-print">
-    &copy; 2026 JOMOKCINEMA · Pemesanan Tiket Bioskop
+    &copy; 2026 JOMOKCINEMA · Pilih film, pilih kursi, langsung nonton
   </footer>
+
+  <!-- Login & Demo Access Modal -->
+  <dialog id="modal-login" class="cinema-dialog dialog-narrow" closedby="any" aria-labelledby="modal-login-title">
+    <div class="dialog-header">
+      <h1 id="modal-login-title">Masuk ke JOMOKCINEMA</h1>
+      <button type="button" class="dialog-close" data-close-dialog aria-label="Tutup">&times;</button>
+    </div>
+    <div class="dialog-body">
+      <p class="text-muted small mb-3">
+        Masuk sekali klik menggunakan akun Google kamu untuk memesan kursi, menyimpan e-ticket, memberi rating bintang, atau membuka Panel Admin.
+      </p>
+      <button type="button" class="btn btn-accent w-100 py-2 fw-semibold mb-3" id="btn-modal-google-signin">
+        Masuk dengan Google
+      </button>
+      <div class="sim-box small">
+        <strong class="d-block text-warning mb-2">Panduan Akses Admin &amp; Client Demo</strong>
+        <ul class="mb-0 ps-3 text-muted">
+          <li class="mb-1"><strong class="text-light">Panel Admin:</strong> Masuk menggunakan akun Google pemilik/admin yang terdaftar untuk mengelola Film, Jadwal, Pesanan, dan Laporan Penjualan.</li>
+          <li class="mb-1"><strong class="text-light">Mode Client Demo:</strong> Setelah masuk sebagai Admin, tersedia tombol <strong>Mode Client Demo</strong> di navbar untuk langsung mencoba tampilan pembeli (pesan kursi, simulator JomokPay PIN <code>123456</code>, e-ticket, rating) tanpa perlu ganti akun.</li>
+          <li><strong class="text-light">Penonton / Client:</strong> Akun Google lainnya otomatis masuk sebagai Client.</li>
+        </ul>
+      </div>
+    </div>
+  </dialog>
 
   <!-- Seat Booking Modal -->
   <dialog id="modal-pesan" class="cinema-dialog" closedby="any" aria-labelledby="modal-pesan-title">
@@ -132,7 +206,7 @@
 
   <!-- Admin Panel Modal -->
   <dialog id="modal-admin" class="cinema-dialog dialog-wide" closedby="any" aria-labelledby="modal-admin-title">
-    <div class="dialog-header">
+    <div class="dialog-header no-print">
       <h1 id="modal-admin-title">Panel Admin JOMOKCINEMA</h1>
       <button type="button" class="dialog-close" data-close-dialog aria-label="Tutup">&times;</button>
     </div>

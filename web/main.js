@@ -1,4 +1,5 @@
 import QRCode from 'qrcode';
+import { setOptions as setMapsOptions, importLibrary as importMapsLibrary } from '@googlemaps/js-api-loader';
 import {
   collection,
   doc,
@@ -24,15 +25,53 @@ normalizeLocalhost();
 const ROWS = ['A', 'B', 'C', 'D'];
 const COLS = [1, 2, 3, 4, 5, 6];
 const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+const HARI_KAL = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
 const BULAN = [
   'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
   'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
 ];
 const BULAN_PENDEK = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
+// Grounded cinema branch locations in Indonesia
+const CINEMA_BRANCHES = [
+  {
+    id: 'ngawi',
+    name: 'JOMOKCINEMA Ngawi (Pusat)',
+    shortName: 'JOMOKCINEMA Ngawi',
+    city: 'Ngawi, Jawa Timur',
+    address: 'Kawasan Alun-Alun Ngawi, Kec. Ngawi, Kabupaten Ngawi, Jawa Timur',
+    hours: 'Setiap hari · 10:00 – 23:30 WIB',
+    studios: 'Studio 1 & 2 Reguler · Studio 3 Premiere',
+    position: { lat: -7.410556, lng: 111.457778 },
+  },
+  {
+    id: 'jakarta',
+    name: 'JOMOKCINEMA Thamrin Jakarta',
+    shortName: 'JOMOKCINEMA Jakarta',
+    city: 'Jakarta Pusat',
+    address: 'Kawasan Jl. M.H. Thamrin No. 1, Menteng, Kota Jakarta Pusat, DKI Jakarta',
+    hours: 'Setiap hari · 10:00 – 23:30 WIB',
+    studios: 'Studio 1 & 2 Reguler · Studio 3 Premiere',
+    position: { lat: -6.19515, lng: 106.81972 },
+  },
+  {
+    id: 'surabaya',
+    name: 'JOMOKCINEMA Tunjungan Surabaya',
+    shortName: 'JOMOKCINEMA Surabaya',
+    city: 'Surabaya, Jawa Timur',
+    address: 'Kawasan Jl. Jend. Basuki Rachmat No. 8–12, Kedungdoro, Kota Surabaya, Jawa Timur',
+    hours: 'Setiap hari · 10:00 – 23:30 WIB',
+    studios: 'Studio 1 & 2 Reguler · Studio 3 Premiere',
+    position: { lat: -7.26239, lng: 112.73901 },
+  },
+];
+
 const state = {
   user: null,
   profile: null,
+  viewAsClient: false, // Allows authenticated admin to switch into Client Demo view in 1 click
+  adminTab: 'film',
+  activeBranchId: 'ngawi',
   today: new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Jakarta',
     year: 'numeric',
@@ -45,6 +84,8 @@ const state = {
   orders: [],
   notifications: [],
   filters: { genre: '', tanggal: '', rating: '', bintang: '' },
+  calYear: new Date().getFullYear(),
+  calMonth: new Date().getMonth(),
   slideIndex: 0,
   slidePaused: false,
   slideTimer: null,
@@ -53,6 +94,9 @@ const state = {
   activeOrderId: null,
   countdownTimer: null,
   unsubPrivate: [],
+  googleMap: null,
+  mapInfoWindow: null,
+  mapMarkers: new Map(),
 };
 
 // --- Helpers ---
@@ -84,9 +128,15 @@ function tanggalIndo(ymd) {
 }
 
 function tanggalPendek(ymd) {
-  const [, m, d] = String(ymd).split('-').map(Number);
-  if (!m || !d) return ymd;
-  return `${d} ${BULAN_PENDEK[m - 1]}`;
+  const [y, m, d] = String(ymd).split('-').map(Number);
+  if (!y || !m || !d) return ymd;
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  const hariSingkat = HARI[dt.getUTCDay()].slice(0, 3);
+  return `${hariSingkat}, ${d} ${BULAN_PENDEK[m - 1]}`;
+}
+
+function activeBranch() {
+  return CINEMA_BRANCHES.find((b) => b.id === state.activeBranchId) || CINEMA_BRANCHES[0];
 }
 
 function posterBg(movie) {
@@ -179,6 +229,300 @@ function initDialogs() {
   }
 }
 
+// --- Custom Dropdowns & Visual Calendar Picker (Ported from kalender.js) ---
+function closeAllDropdowns() {
+  document.querySelectorAll('.custom-dd.is-open').forEach((dd) => {
+    dd.classList.remove('is-open');
+    dd.querySelector('.filter-btn')?.setAttribute('aria-expanded', 'false');
+  });
+}
+
+function initCustomDropdowns() {
+  document.querySelectorAll('.custom-dd').forEach((dd) => {
+    const btn = dd.querySelector('.filter-btn');
+    btn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const wasOpen = dd.classList.contains('is-open');
+      closeAllDropdowns();
+      if (!wasOpen) {
+        dd.classList.add('is-open');
+        btn.setAttribute('aria-expanded', 'true');
+      }
+    });
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.custom-dd')) closeAllDropdowns();
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeAllDropdowns();
+  });
+
+  // Static star-rating menu items
+  document.getElementById('dd-bintang-menu').addEventListener('click', (e) => {
+    const item = e.target.closest('.dropdown-item');
+    if (!item) return;
+    setFilterValue('bintang', item.dataset.val || '', item.textContent);
+    closeAllDropdowns();
+  });
+
+  document.getElementById('dd-genre-menu').addEventListener('click', (e) => {
+    const item = e.target.closest('.dropdown-item');
+    if (!item) return;
+    setFilterValue('genre', item.dataset.val || '', item.textContent);
+    closeAllDropdowns();
+  });
+
+  document.getElementById('dd-rating-menu').addEventListener('click', (e) => {
+    const item = e.target.closest('.dropdown-item');
+    if (!item) return;
+    setFilterValue('rating', item.dataset.val || '', item.textContent);
+    closeAllDropdowns();
+  });
+
+  document.getElementById('reset-filter').addEventListener('click', () => {
+    state.filters = { genre: '', tanggal: '', rating: '', bintang: '' };
+    updateDropdownLabel('genre', '', 'Semua genre');
+    updateDropdownLabel('tanggal', '', 'Semua tanggal');
+    updateDropdownLabel('rating', '', 'Semua usia');
+    updateDropdownLabel('bintang', '', 'Semua bintang');
+    renderCatalog();
+  });
+}
+
+function updateDropdownLabel(key, val, text) {
+  const dd = document.querySelector(`.custom-dd[data-dd="${key}"]`);
+  if (!dd) return;
+  const btn = dd.querySelector('.filter-btn');
+  const label = dd.querySelector('.filter-nilai');
+  if (label) label.textContent = text;
+  btn?.classList.toggle('aktif', val !== '');
+  dd.querySelectorAll('.dropdown-item').forEach((item) => {
+    item.classList.toggle('active', (item.dataset.val || '') === val);
+  });
+}
+
+function setFilterValue(key, val, text) {
+  state.filters[key] = val;
+  const defaults = {
+    genre: 'Semua genre',
+    tanggal: 'Semua tanggal',
+    rating: 'Semua usia',
+    bintang: 'Semua bintang',
+  };
+  updateDropdownLabel(key, val, val ? text : defaults[key]);
+  renderCatalog();
+}
+
+function renderCalendarWidget(availableDates) {
+  const wadah = document.getElementById('kalender-widget');
+  if (!wadah) return;
+  const sorted = [...availableDates].sort();
+  const availSet = new Set(sorted);
+
+  if (sorted.length) {
+    const first = sorted[0].split('-').map(Number);
+    const last = sorted[sorted.length - 1].split('-').map(Number);
+    const curIdx = state.calYear * 12 + state.calMonth;
+    const minIdx = first[0] * 12 + (first[1] - 1);
+    const maxIdx = last[0] * 12 + (last[1] - 1);
+    if (curIdx < minIdx || curIdx > maxIdx) {
+      state.calYear = first[0];
+      state.calMonth = first[1] - 1;
+    }
+  }
+
+  const tahun = state.calYear;
+  const bulan = state.calMonth;
+  const firstParts = sorted.length ? sorted[0].split('-').map(Number) : [tahun, bulan + 1];
+  const lastParts = sorted.length ? sorted[sorted.length - 1].split('-').map(Number) : [tahun, bulan + 1];
+  const curIdx = tahun * 12 + bulan;
+  const minIdx = firstParts[0] * 12 + (firstParts[1] - 1);
+  const maxIdx = lastParts[0] * 12 + (lastParts[1] - 1);
+
+  const kosongAwal = (new Date(tahun, bulan, 1).getDay() + 6) % 7;
+  const jumlahHari = new Date(tahun, bulan + 1, 0).getDate();
+  const dua = (n) => String(n).padStart(2, '0');
+
+  let html = `
+    <div class="kal-kepala">
+      <button type="button" class="kal-nav" data-kal-nav="-1" aria-label="Bulan sebelumnya"${curIdx <= minIdx ? ' disabled' : ''}>‹</button>
+      <strong>${BULAN[bulan]} ${tahun}</strong>
+      <button type="button" class="kal-nav" data-kal-nav="1" aria-label="Bulan berikutnya"${curIdx >= maxIdx ? ' disabled' : ''}>›</button>
+    </div>
+    <div class="kal-grid">
+      ${HARI_KAL.map((h) => `<div class="kal-nama">${h}</div>`).join('')}
+      ${'<span></span>'.repeat(kosongAwal)}
+  `;
+
+  for (let h = 1; h <= jumlahHari; h++) {
+    const tgl = `${tahun}-${dua(bulan + 1)}-${dua(h)}`;
+    const ada = availSet.has(tgl);
+    const dipilih = state.filters.tanggal === tgl;
+    const hariIni = tgl === state.today;
+    html += `<button type="button" class="kal-hari${ada ? ' ada' : ''}${dipilih ? ' dipilih' : ''}${hariIni ? ' hari-ini' : ''}"${ada ? ` data-kal-tgl="${tgl}"` : ' disabled'}>${h}</button>`;
+  }
+
+  html += `
+    </div>
+    <div class="kal-bawah">
+      <button type="button" class="btn btn-link btn-sm text-decoration-none" data-kal-semua>Semua tanggal</button>
+    </div>
+  `;
+  wadah.innerHTML = html;
+
+  wadah.querySelectorAll('[data-kal-nav]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      state.calMonth += Number(btn.dataset.kalNav);
+      if (state.calMonth < 0) {
+        state.calMonth = 11;
+        state.calYear--;
+      }
+      if (state.calMonth > 11) {
+        state.calMonth = 0;
+        state.calYear++;
+      }
+      renderCalendarWidget(sorted);
+    });
+  });
+
+  wadah.querySelectorAll('[data-kal-tgl]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const tgl = btn.dataset.kalTgl;
+      const next = state.filters.tanggal === tgl ? '' : tgl;
+      setFilterValue('tanggal', next, next ? tanggalPendek(next) : 'Semua tanggal');
+      closeAllDropdowns();
+    });
+  });
+
+  wadah.querySelector('[data-kal-semua]')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setFilterValue('tanggal', '', 'Semua tanggal');
+    closeAllDropdowns();
+  });
+}
+
+// --- Lokasi Bioskop + Interactive Google Map ---
+function renderBranchList() {
+  const listEl = document.getElementById('branch-list');
+  const branch = activeBranch();
+  document.getElementById('nav-branch-name').textContent = branch.shortName;
+  document.getElementById('active-branch-kicker').textContent = branch.shortName;
+  const gmapsLink = document.getElementById('btn-open-gmaps');
+  if (gmapsLink) {
+    gmapsLink.href = `https://www.google.com/maps/search/?api=1&query=${branch.position.lat},${branch.position.lng}`;
+  }
+
+  listEl.innerHTML = CINEMA_BRANCHES.map(
+    (b) => `
+    <button type="button" class="branch-card${b.id === state.activeBranchId ? ' is-active' : ''}" data-branch="${esc(b.id)}">
+      <div class="d-flex justify-content-between align-items-center mb-1">
+        <strong class="text-light">${esc(b.name)}</strong>
+        ${b.id === state.activeBranchId ? '<span class="badge bg-warning text-dark">Dipilih</span>' : ''}
+      </div>
+      <div class="small text-muted mb-1">${esc(b.address)}</div>
+      <div class="small text-warning">${esc(b.hours)} · ${esc(b.studios)}</div>
+    </button>
+  `,
+  ).join('');
+
+  listEl.querySelectorAll('[data-branch]').forEach((btn) => {
+    btn.addEventListener('click', () => selectBranch(btn.dataset.branch));
+  });
+}
+
+function selectBranch(branchId) {
+  state.activeBranchId = branchId;
+  renderBranchList();
+  const branch = activeBranch();
+  if (state.googleMap) {
+    state.googleMap.panTo(branch.position);
+    state.googleMap.setZoom(15);
+    const marker = state.mapMarkers.get(branch.id);
+    if (marker && state.mapInfoWindow) {
+      state.mapInfoWindow.setContent(
+        `<div style="color:#1b1916;font-family:Plus Jakarta Sans,sans-serif;max-width:240px;">
+          <strong style="font-size:14px;">${esc(branch.name)}</strong><br>
+          <span style="font-size:12px;color:#555;">${esc(branch.address)}</span><br>
+          <span style="font-size:11px;color:#86121b;font-weight:600;">${esc(branch.hours)}</span>
+        </div>`,
+      );
+      state.mapInfoWindow.open({ anchor: marker, map: state.googleMap });
+    }
+  }
+}
+
+function showMapError(msg) {
+  const banner = document.getElementById('maps-error-banner');
+  if (!banner) return;
+  banner.textContent = msg;
+  banner.classList.remove('d-none');
+}
+
+async function initCinemaMap() {
+  renderBranchList();
+  document.getElementById('nav-branch-pill')?.addEventListener('click', () => {
+    document.getElementById('lokasi-bioskop')?.scrollIntoView({ behavior: 'smooth' });
+  });
+
+  const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '';
+  const mapId = import.meta.env.VITE_GOOGLE_MAPS_MAP_ID || 'DEMO_MAP_ID';
+  const mapEl = document.getElementById('cinema-map');
+  if (!mapEl) return;
+
+  window.gm_authFailure = () => {
+    showMapError('Peta tidak dapat dimuat karena autentikasi peta gagal. Periksa pembatasan API key atau muat ulang halaman.');
+  };
+
+  if (!apiKey) {
+    showMapError('Peta interaktif sedang tidak tersedia. Kamu tetap bisa membuka lokasi langsung di Google Maps lewat tombol di atas.');
+    return;
+  }
+
+  try {
+    setMapsOptions({ key: apiKey, v: 'weekly', language: 'id', region: 'ID' });
+    const { Map: GoogleMap, InfoWindow } = await importMapsLibrary('maps');
+    const { AdvancedMarkerElement, PinElement } = await importMapsLibrary('marker');
+
+    const initial = activeBranch();
+    const map = new GoogleMap(mapEl, {
+      center: initial.position,
+      zoom: 15,
+      mapId,
+      gestureHandling: 'cooperative',
+      internalUsageAttributionIds: ['gmp_git_agentskills_v1'],
+    });
+    const infoWindow = new InfoWindow();
+    state.googleMap = map;
+    state.mapInfoWindow = infoWindow;
+
+    for (const b of CINEMA_BRANCHES) {
+      const pin = new PinElement({
+        background: '#cf2532',
+        borderColor: '#e6b85c',
+        glyphColor: '#ffffff',
+        glyphText: '🎬',
+      });
+      const marker = new AdvancedMarkerElement({
+        map,
+        position: b.position,
+        title: b.name,
+        content: pin,
+      });
+      marker.addEventListener('gmp-click', () => selectBranch(b.id));
+      state.mapMarkers.set(b.id, marker);
+    }
+
+    selectBranch(initial.id);
+  } catch (err) {
+    console.error('Maps load error:', err);
+    showMapError('Gagal memuat peta interaktif. Gunakan tombol Petunjuk Arah di Google Maps di atas.');
+  }
+}
+
 // --- Catalog Computation ---
 function ratingSummary(movieId) {
   const list = state.ratings.filter((r) => r.movieId === movieId);
@@ -231,10 +575,16 @@ function renderNav() {
   const el = document.getElementById('nav-actions');
   if (!state.user) {
     el.innerHTML = `
+      <button type="button" class="btn btn-sm btn-outline-light rounded-pill" id="btn-open-login-guide">
+        Panduan Admin / Demo
+      </button>
       <button type="button" class="btn btn-sm btn-accent rounded-pill" id="btn-google-signin">
         Masuk dengan Google
       </button>
     `;
+    document.getElementById('btn-open-login-guide').addEventListener('click', () => {
+      document.getElementById('modal-login').showModal();
+    });
     document.getElementById('btn-google-signin').addEventListener('click', async () => {
       try {
         await requireSignedIn();
@@ -247,12 +597,24 @@ function renderNav() {
 
   const unread = state.notifications.filter((n) => !n.read).length;
   const isAdmin = state.profile?.role === 'admin';
+  const showAdminMode = isAdmin && !state.viewAsClient;
+
   el.innerHTML = `
-    ${isAdmin ? '<button type="button" class="btn btn-sm btn-accent rounded-pill" id="btn-open-admin">Panel Admin</button>' : ''}
-    <button type="button" class="btn btn-sm btn-outline-light rounded-pill" id="btn-open-riwayat">Pesanan Saya</button>
-    <button type="button" class="btn btn-sm btn-outline-light rounded-pill position-relative" id="btn-open-notif" aria-label="Notifikasi">
-      🔔${unread ? `<span class="badge bg-danger position-absolute top-0 start-100 translate-middle rounded-pill">${unread}</span>` : ''}
-    </button>
+    ${
+      showAdminMode
+        ? `
+      <button type="button" class="btn btn-sm btn-accent rounded-pill" id="btn-open-admin">⚙ Panel Admin</button>
+      <button type="button" class="btn btn-sm btn-outline-light rounded-pill" id="btn-open-laporan">📊 Laporan</button>
+      <button type="button" class="btn btn-sm btn-outline-warning rounded-pill" id="btn-toggle-role">👤 Mode Client Demo</button>
+    `
+        : `
+      ${isAdmin ? '<button type="button" class="btn btn-sm btn-warning text-dark fw-semibold rounded-pill" id="btn-toggle-role">🛡 Kembali ke Admin</button>' : ''}
+      <button type="button" class="btn btn-sm btn-outline-light rounded-pill" id="btn-open-riwayat">🎟 Pesanan Saya</button>
+      <button type="button" class="btn btn-sm btn-outline-light rounded-pill position-relative" id="btn-open-notif" aria-label="Notifikasi">
+        🔔${unread ? `<span class="badge bg-danger position-absolute top-0 start-100 translate-middle rounded-pill">${unread}</span>` : ''}
+      </button>
+    `
+    }
     <span class="small text-muted d-none d-md-inline-flex align-items-center gap-2 ms-1">
       ${state.user.photoURL ? `<img src="${esc(state.user.photoURL)}" alt="" class="user-avatar" referrerpolicy="no-referrer">` : ''}
       <span>${esc(state.user.displayName || state.user.email)}</span>
@@ -260,14 +622,30 @@ function renderNav() {
     <button type="button" class="btn btn-sm btn-outline-danger rounded-pill" id="btn-signout">Keluar</button>
   `;
 
-  document.getElementById('btn-open-riwayat').addEventListener('click', openHistoryModal);
-  document.getElementById('btn-open-notif').addEventListener('click', openNotifModal);
+  document.getElementById('btn-open-riwayat')?.addEventListener('click', openHistoryModal);
+  document.getElementById('btn-open-notif')?.addEventListener('click', openNotifModal);
+  document.getElementById('btn-open-admin')?.addEventListener('click', () => {
+    state.adminTab = 'film';
+    openAdminModal();
+  });
+  document.getElementById('btn-open-laporan')?.addEventListener('click', () => {
+    state.adminTab = 'laporan';
+    openAdminModal();
+  });
+  document.getElementById('btn-toggle-role')?.addEventListener('click', () => {
+    state.viewAsClient = !state.viewAsClient;
+    renderNav();
+    showToast(
+      state.viewAsClient
+        ? 'Berpindah ke tampilan Client Demo (pesan tiket, e-ticket, rating).'
+        : 'Kembali ke tampilan Panel Admin.',
+    );
+  });
   document.getElementById('btn-signout').addEventListener('click', async () => {
+    state.viewAsClient = false;
     await signOutUser();
     showToast('Berhasil keluar.');
   });
-  const adminBtn = document.getElementById('btn-open-admin');
-  if (adminBtn) adminBtn.addEventListener('click', openAdminModal);
 }
 
 // --- Rendering: Hero Slider ---
@@ -364,28 +742,32 @@ function resetSlideTimer() {
 }
 
 // --- Rendering: Filters & Movie Grid ---
-function syncFilterOptions(catalog) {
+function syncFilterMenus(catalog) {
   const genres = [...new Set(catalog.map((m) => m.genre))].sort();
   const ratings = [...new Set(catalog.map((m) => m.ageRating))].sort();
   const dates = [...new Set(catalog.flatMap((m) => Object.keys(m.perTanggal)))].sort();
 
-  const fill = (id, label, items, fmt = (v) => v) => {
-    const sel = document.getElementById(id);
-    const cur = sel.value;
-    sel.innerHTML =
-      `<option value="">${label}</option>` +
-      items.map((v) => `<option value="${esc(v)}">${esc(fmt(v))}</option>`).join('');
-    sel.value = items.includes(cur) ? cur : '';
+  const fillMenu = (id, allLabel, items, currentVal) => {
+    const ul = document.getElementById(id);
+    if (!ul) return;
+    ul.innerHTML =
+      `<li><button type="button" class="dropdown-item${currentVal === '' ? ' active' : ''}" data-val="">${allLabel}</button></li>` +
+      items
+        .map(
+          (v) =>
+            `<li><button type="button" class="dropdown-item${currentVal === v ? ' active' : ''}" data-val="${esc(v)}">${esc(v)}</button></li>`,
+        )
+        .join('');
   };
 
-  fill('f-genre', 'Semua genre', genres);
-  fill('f-tanggal', 'Semua tanggal', dates, tanggalPendek);
-  fill('f-rating', 'Semua usia', ratings);
+  fillMenu('dd-genre-menu', 'Semua genre', genres, state.filters.genre);
+  fillMenu('dd-rating-menu', 'Semua usia', ratings, state.filters.rating);
+  renderCalendarWidget(dates);
 }
 
 function renderCatalog() {
   const catalog = activeCatalog();
-  syncFilterOptions(catalog);
+  syncFilterMenus(catalog);
   renderSlider(catalog);
 
   const { genre, tanggal, rating, bintang } = state.filters;
@@ -470,6 +852,7 @@ function renderSeatModal() {
     return;
   }
 
+  const branch = activeBranch();
   const booked = new Set(Array.isArray(s.bookedSeats) ? s.bookedSeats : []);
   for (const seat of [...state.selectedSeats]) {
     if (booked.has(seat)) state.selectedSeats.delete(seat);
@@ -481,7 +864,7 @@ function renderSeatModal() {
     <div class="row g-4">
       <div class="col-lg-8">
         <h5 class="fw-bold mb-1">${esc(s.movieTitle)}</h5>
-        <p class="text-muted small mb-3">${esc(s.studioName)} (${esc(s.studioType)}) · ${esc(tanggalIndo(s.date))} · ${esc(s.time)}</p>
+        <p class="text-muted small mb-3">📍 ${esc(branch.shortName)} · ${esc(s.studioName)} (${esc(s.studioType)}) · ${esc(tanggalIndo(s.date))} · ${esc(s.time)}</p>
         <div class="screen-wrap">
           <div class="screen"></div>
           <span class="screen-label">Layar Bioskop</span>
@@ -511,6 +894,7 @@ function renderSeatModal() {
           <div>
             <h6 class="fw-bold mb-3">🎟 Ringkasan Pesanan</h6>
             <div class="small text-muted mb-3">
+              <strong class="text-warning d-block mb-1">📍 ${esc(branch.name)}</strong>
               ${
                 state.user
                   ? `<strong class="text-light">${esc(state.user.displayName || state.user.email)}</strong><br>${esc(state.user.email)}`
@@ -605,6 +989,7 @@ async function renderCheckoutModal(fallbackOrder = null) {
     return;
   }
 
+  const branch = activeBranch();
   const methods = [
     { name: 'QRIS', desc: 'Scan QR atau bayar instan via simulator JomokPay' },
     { name: 'Transfer BCA', desc: 'Virtual Account BCA' },
@@ -654,9 +1039,9 @@ async function renderCheckoutModal(fallbackOrder = null) {
               <p class="small text-muted mb-0">Transfer tepat ${rupiah(order.totalAmount)}</p>
             `
                   : `
-              <small class="text-muted">Tunjukkan kode ini ke kasir JOMOKCINEMA</small>
+              <small class="text-muted">Tunjukkan kode ini ke kasir ${esc(branch.shortName)}</small>
               <div class="fs-3 fw-bold my-2 text-warning">${esc(order.paymentCode)}</div>
-              <p class="small text-muted mb-0">Admin akan mengonfirmasi pembayaranmu di Panel Admin.</p>
+              <p class="small text-muted mb-0">Admin akan mengonfirmasi pembayaranmu di Panel Admin → Tab Pesanan.</p>
             `
             }
           </div>
@@ -684,6 +1069,7 @@ async function renderCheckoutModal(fallbackOrder = null) {
           </div>
           <h6 class="fw-bold mb-1">${esc(order.movieTitle)}</h6>
           <p class="small text-muted mb-3">
+            📍 ${esc(branch.shortName)}<br>
             ${esc(order.studioName)} · ${esc(tanggalIndo(order.date))} · ${esc(order.time)}<br>
             Kursi: <strong>${esc((order.seats || []).join(', '))}</strong> (${(order.seats || []).length} tiket)
           </p>
@@ -789,9 +1175,10 @@ async function renderTicketModal(fallbackOrder = null) {
     return;
   }
 
+  const branch = activeBranch();
   const myStars = userRatingFor(order.movieId);
   const waText = encodeURIComponent(
-    `E-Ticket JOMOKCINEMA\nFilm: ${order.movieTitle}\nJadwal: ${tanggalIndo(order.date)} ${order.time}\nStudio: ${order.studioName}\nKursi: ${(order.seats || []).join(', ')}\nRef: ${order.paymentRef}`,
+    `E-Ticket ${branch.shortName}\nFilm: ${order.movieTitle}\nJadwal: ${tanggalIndo(order.date)} ${order.time}\nStudio: ${order.studioName}\nKursi: ${(order.seats || []).join(', ')}\nRef: ${order.paymentRef}`,
   );
 
   body.innerHTML = `
@@ -808,7 +1195,7 @@ async function renderTicketModal(fallbackOrder = null) {
           return `
             <div class="ticket">
               <div class="main">
-                <small class="text-muted text-uppercase">🎟 E-Ticket · ${esc(order.studioType || 'Reguler')}</small>
+                <small class="text-muted text-uppercase">🎟 E-Ticket · ${esc(branch.shortName)} · ${esc(order.studioType || 'Reguler')}</small>
                 <h5 class="fw-bold mb-3 mt-1">${esc(order.movieTitle)}</h5>
                 <div class="row g-2">
                   <div class="col-5"><small class="text-muted">Tanggal</small><br><strong>${esc(tanggalPendek(order.date))}</strong></div>
@@ -918,7 +1305,7 @@ function renderHistoryModal() {
               o.status === 'menunggu'
                 ? `<button type="button" class="btn btn-sm btn-accent" data-open-checkout="${esc(o.id)}">Lanjut Bayar</button>`
                 : o.status === 'lunas'
-                  ? `<button type="button" class="btn btn-sm btn-outline-light" data-open-ticket="${esc(o.id)}">Lihat E-Ticket & Rating</button>`
+                  ? `<button type="button" class="btn btn-sm btn-outline-light" data-open-ticket="${esc(o.id)}">Lihat E-Ticket &amp; Rating</button>`
                   : ''
             }
           </div>
@@ -991,7 +1378,7 @@ function renderNotifModal() {
   });
 }
 
-// --- Modal 6: Panel Admin ---
+// --- Modal 6: Panel Admin (4 Tabs: Film, Jadwal, Pesanan, Laporan) ---
 async function openAdminModal() {
   const dialog = document.getElementById('modal-admin');
   const body = document.getElementById('modal-admin-body');
@@ -1006,85 +1393,201 @@ async function openAdminModal() {
   }
 }
 
-function renderAdminModal({ movies, orders, stats }) {
+function renderAdminModal(data) {
+  const { movies, showtimes, orders, stats } = data;
   const body = document.getElementById('modal-admin-body');
-  body.innerHTML = `
-    <div class="row g-3 mb-4">
-      <div class="col-6 col-md-3"><div class="sim-box"><small class="text-muted">Total Pendapatan</small><div class="fs-5 fw-bold text-warning">${rupiah(stats.totalRevenue)}</div></div></div>
-      <div class="col-6 col-md-3"><div class="sim-box"><small class="text-muted">Tiket Terjual</small><div class="fs-5 fw-bold">${stats.totalTickets}</div></div></div>
-      <div class="col-6 col-md-3"><div class="sim-box"><small class="text-muted">Pesanan Lunas</small><div class="fs-5 fw-bold text-success">${stats.paidOrders}</div></div></div>
-      <div class="col-6 col-md-3"><div class="sim-box"><small class="text-muted">Menunggu Bayar</small><div class="fs-5 fw-bold">${stats.pendingOrders}</div></div></div>
-    </div>
+  const tab = state.adminTab;
 
-    <div class="sim-box mb-4">
-      <h6 class="fw-bold mb-3">Tambah Film Baru</h6>
-      <form id="form-admin-add-movie" class="row g-2">
-        <div class="col-md-4"><input name="title" class="form-control form-control-sm bg-dark text-light border-secondary" placeholder="Judul Film" required></div>
-        <div class="col-md-3"><input name="genre" class="form-control form-control-sm bg-dark text-light border-secondary" placeholder="Genre" required></div>
-        <div class="col-md-2"><input name="durationMinutes" type="number" min="1" class="form-control form-control-sm bg-dark text-light border-secondary" placeholder="Durasi (m)" required></div>
-        <div class="col-md-3"><input name="ageRating" class="form-control form-control-sm bg-dark text-light border-secondary" placeholder="Rating (SU/13+/17+)" value="13+" required></div>
-        <div class="col-md-6"><input name="poster" class="form-control form-control-sm bg-dark text-light border-secondary" placeholder="URL Poster (https://... atau /assets/posters/...)"></div>
-        <div class="col-md-6"><input name="synopsis" class="form-control form-control-sm bg-dark text-light border-secondary" placeholder="Sinopsis singkat" required></div>
-        <div class="col-12"><button type="submit" class="btn btn-sm btn-accent">+ Tambah Film</button></div>
-      </form>
-    </div>
-
-    <h6 class="fw-bold mb-2">Daftar Film (${movies.length})</h6>
-    <div class="table-responsive mb-4">
-      <table class="table table-dark table-sm align-middle">
-        <thead><tr><th>Poster</th><th>Judul</th><th>Genre</th><th>Durasi</th><th>Usia</th><th></th></tr></thead>
-        <tbody>
-          ${movies
-            .map(
-              (m) => `
-            <tr>
-              <td><img src="${esc(m.poster)}" alt="" style="width:42px;height:60px;object-fit:cover;border-radius:6px;"></td>
-              <td class="fw-semibold">${esc(m.title)}</td>
-              <td class="text-muted small">${esc(m.genre)}</td>
-              <td class="small">${m.durationMinutes}m</td>
-              <td><span class="badge bg-secondary">${esc(m.ageRating)}</span></td>
-              <td class="text-end"><button type="button" class="btn btn-sm btn-outline-danger" data-del-movie="${esc(m.id)}">Hapus</button></td>
-            </tr>
-          `,
-            )
-            .join('')}
-        </tbody>
-      </table>
-    </div>
-
-    <h6 class="fw-bold mb-2">Pesanan Terbaru</h6>
-    <div class="table-responsive">
-      <table class="table table-dark table-sm align-middle">
-        <thead><tr><th>Pembeli</th><th>Film</th><th>Kursi</th><th>Total</th><th>Status</th><th></th></tr></thead>
-        <tbody>
-          ${
-            orders.length
-              ? orders
-                  .map(
-                    (o) => `
-                <tr>
-                  <td class="small">${esc(o.ownerName)}<br><span class="text-muted">${esc(o.ownerEmail)}</span></td>
-                  <td class="small">${esc(o.movieTitle)}<br><span class="text-muted">${esc(o.date)} ${esc(o.time)}</span></td>
-                  <td class="small">${esc((o.seats || []).join(', '))}</td>
-                  <td class="small text-warning">${rupiah(o.totalAmount)}</td>
-                  <td class="small">${esc(o.status)}</td>
-                  <td class="text-end">
-                    ${
-                      o.status === 'menunggu'
-                        ? `<button type="button" class="btn btn-sm btn-success" data-confirm-order="${esc(o.id)}">Konfirmasi Lunas</button>`
-                        : ''
-                    }
-                  </td>
-                </tr>
-              `,
-                  )
-                  .join('')
-              : '<tr><td colspan="6" class="text-center text-muted py-3">Belum ada pesanan.</td></tr>'
-          }
-        </tbody>
-      </table>
+  const tabsHtml = `
+    <div class="admin-tabs no-print">
+      <button type="button" class="admin-tab-btn${tab === 'film' ? ' is-active' : ''}" data-admin-tab="film">🎬 Film (${movies.length})</button>
+      <button type="button" class="admin-tab-btn${tab === 'jadwal' ? ' is-active' : ''}" data-admin-tab="jadwal">📅 Jadwal (${showtimes.length})</button>
+      <button type="button" class="admin-tab-btn${tab === 'pesanan' ? ' is-active' : ''}" data-admin-tab="pesanan">🎟 Pesanan (${orders.length})</button>
+      <button type="button" class="admin-tab-btn${tab === 'laporan' ? ' is-active' : ''}" data-admin-tab="laporan">📊 Laporan Penjualan</button>
     </div>
   `;
+
+  let contentHtml = '';
+  if (tab === 'film') {
+    contentHtml = `
+      <div class="sim-box mb-4">
+        <h6 class="fw-bold mb-3">Tambah Film Baru</h6>
+        <form id="form-admin-add-movie" class="row g-2">
+          <div class="col-md-4"><input name="title" class="form-control form-control-sm bg-dark text-light border-secondary" placeholder="Judul Film" required></div>
+          <div class="col-md-3"><input name="genre" class="form-control form-control-sm bg-dark text-light border-secondary" placeholder="Genre" required></div>
+          <div class="col-md-2"><input name="durationMinutes" type="number" min="1" class="form-control form-control-sm bg-dark text-light border-secondary" placeholder="Durasi (m)" required></div>
+          <div class="col-md-3"><input name="ageRating" class="form-control form-control-sm bg-dark text-light border-secondary" placeholder="Rating (SU/13+/17+)" value="13+" required></div>
+          <div class="col-md-6"><input name="poster" class="form-control form-control-sm bg-dark text-light border-secondary" placeholder="URL Poster (https://... atau /assets/posters/...)"></div>
+          <div class="col-md-6"><input name="synopsis" class="form-control form-control-sm bg-dark text-light border-secondary" placeholder="Sinopsis singkat" required></div>
+          <div class="col-12"><button type="submit" class="btn btn-sm btn-accent">+ Tambah Film</button></div>
+        </form>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-dark table-sm align-middle">
+          <thead><tr><th>Poster</th><th>Judul &amp; Sinopsis</th><th>Genre</th><th>Durasi</th><th>Usia</th><th></th></tr></thead>
+          <tbody>
+            ${movies
+              .map(
+                (m) => `
+              <tr>
+                <td><img src="${esc(m.poster)}" alt="" style="width:44px;height:64px;object-fit:cover;border-radius:6px;"></td>
+                <td><strong class="d-block">${esc(m.title)}</strong><small class="text-muted">${esc((m.synopsis || '').slice(0, 90))}</small></td>
+                <td class="text-muted small">${esc(m.genre)}</td>
+                <td class="small">${m.durationMinutes}m</td>
+                <td><span class="badge bg-secondary">${esc(m.ageRating)}</span></td>
+                <td class="text-end"><button type="button" class="btn btn-sm btn-outline-danger" data-del-movie="${esc(m.id)}">Hapus</button></td>
+              </tr>
+            `,
+              )
+              .join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+  } else if (tab === 'jadwal') {
+    contentHtml = `
+      <div class="sim-box mb-4">
+        <h6 class="fw-bold mb-3">Tambah Jadwal Tayang</h6>
+        <form id="form-admin-add-showtime" class="row g-2">
+          <div class="col-md-4">
+            <select name="movieId" class="form-select form-select-sm bg-dark text-light border-secondary" required>
+              ${movies.map((m) => `<option value="${esc(m.id)}">${esc(m.title)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="col-md-2">
+            <select name="studioId" class="form-select form-select-sm bg-dark text-light border-secondary" required>
+              <option value="1">Studio 1 (Reguler)</option>
+              <option value="2">Studio 2 (Reguler)</option>
+              <option value="3">Studio 3 (Premiere)</option>
+            </select>
+          </div>
+          <div class="col-md-2"><input name="date" type="date" value="${esc(state.today)}" class="form-control form-control-sm bg-dark text-light border-secondary" required></div>
+          <div class="col-md-2"><input name="time" type="time" value="19:00" class="form-control form-control-sm bg-dark text-light border-secondary" required></div>
+          <div class="col-md-2"><input name="price" type="number" step="5000" min="10000" value="45000" class="form-control form-control-sm bg-dark text-light border-secondary" required></div>
+          <div class="col-12"><button type="submit" class="btn btn-sm btn-accent">+ Tambah Jadwal</button></div>
+        </form>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-dark table-sm align-middle">
+          <thead><tr><th>Film</th><th>Studio</th><th>Tanggal</th><th>Jam</th><th>Harga</th><th>Terisi</th><th></th></tr></thead>
+          <tbody>
+            ${showtimes
+              .map(
+                (s) => `
+              <tr>
+                <td class="small fw-semibold">${esc(s.movieTitle)}</td>
+                <td class="small text-muted">${esc(s.studioName)}</td>
+                <td class="small">${esc(s.date)}</td>
+                <td class="small">${esc(s.time)}</td>
+                <td class="small text-warning">${rupiah(s.price)}</td>
+                <td class="small">${(s.bookedSeats || []).length}/${s.capacity || 24}</td>
+                <td class="text-end"><button type="button" class="btn btn-sm btn-outline-danger" data-del-showtime="${esc(s.id)}">Hapus</button></td>
+              </tr>
+            `,
+              )
+              .join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+  } else if (tab === 'pesanan') {
+    contentHtml = `
+      <div class="table-responsive">
+        <table class="table table-dark table-sm align-middle">
+          <thead><tr><th>Pembeli</th><th>Film &amp; Jadwal</th><th>Kursi</th><th>Metode</th><th>Total</th><th>Status</th><th></th></tr></thead>
+          <tbody>
+            ${
+              orders.length
+                ? orders
+                    .map(
+                      (o) => `
+                  <tr>
+                    <td class="small">${esc(o.ownerName)}<br><span class="text-muted">${esc(o.ownerEmail)}</span></td>
+                    <td class="small">${esc(o.movieTitle)}<br><span class="text-muted">${esc(o.studioName)} · ${esc(o.date)} ${esc(o.time)}</span></td>
+                    <td class="small">${esc((o.seats || []).join(', '))}</td>
+                    <td class="small">${esc(o.paymentMethod || '-')}</td>
+                    <td class="small text-warning">${rupiah(o.totalAmount)}</td>
+                    <td class="small"><span class="badge ${o.status === 'lunas' ? 'bg-success' : o.status === 'menunggu' ? 'bg-warning text-dark' : 'bg-secondary'}">${esc(o.status)}</span></td>
+                    <td class="text-end">
+                      ${
+                        o.status === 'menunggu'
+                          ? `<button type="button" class="btn btn-sm btn-success" data-confirm-order="${esc(o.id)}">Konfirmasi Lunas</button>`
+                          : ''
+                      }
+                    </td>
+                  </tr>
+                `,
+                    )
+                    .join('')
+                : '<tr><td colspan="7" class="text-center text-muted py-3">Belum ada pesanan.</td></tr>'
+            }
+          </tbody>
+        </table>
+      </div>
+    `;
+  } else {
+    contentHtml = `
+      <div class="d-flex justify-content-between align-items-center mb-3 no-print">
+        <h6 class="fw-bold mb-0">Ringkasan Penjualan (Pesanan Lunas)</h6>
+        <button type="button" class="btn btn-sm btn-accent" id="btn-print-report">🖨 Cetak / Simpan PDF</button>
+      </div>
+      <div class="row g-3 mb-4">
+        <div class="col-6 col-md-3"><div class="sim-box"><small class="text-muted">Total Pendapatan</small><div class="fs-5 fw-bold text-warning">${rupiah(stats.totalRevenue)}</div></div></div>
+        <div class="col-6 col-md-3"><div class="sim-box"><small class="text-muted">Tiket Terjual</small><div class="fs-5 fw-bold">${stats.totalTickets}</div></div></div>
+        <div class="col-6 col-md-3"><div class="sim-box"><small class="text-muted">Pesanan Lunas</small><div class="fs-5 fw-bold text-success">${stats.paidOrders}</div></div></div>
+        <div class="col-6 col-md-3"><div class="sim-box"><small class="text-muted">Menunggu Bayar</small><div class="fs-5 fw-bold">${stats.pendingOrders}</div></div></div>
+      </div>
+      <div class="row g-4">
+        <div class="col-md-7">
+          <h6 class="fw-bold mb-2">Pendapatan per Film</h6>
+          <table class="table table-dark table-sm align-middle">
+            <thead><tr><th>Film</th><th class="text-end">Tiket</th><th class="text-end">Pendapatan</th></tr></thead>
+            <tbody>
+              ${
+                stats.byMovie.length
+                  ? stats.byMovie
+                      .map(
+                        (r) =>
+                          `<tr><td>${esc(r.title)}</td><td class="text-end">${r.tickets}</td><td class="text-end text-warning">${rupiah(r.revenue)}</td></tr>`,
+                      )
+                      .join('')
+                  : '<tr><td colspan="3" class="text-center text-muted">Belum ada data penjualan.</td></tr>'
+              }
+            </tbody>
+          </table>
+        </div>
+        <div class="col-md-5">
+          <h6 class="fw-bold mb-2">Pendapatan per Tanggal</h6>
+          <table class="table table-dark table-sm align-middle">
+            <thead><tr><th>Tanggal</th><th class="text-end">Tiket</th><th class="text-end">Pendapatan</th></tr></thead>
+            <tbody>
+              ${
+                stats.byDate.length
+                  ? stats.byDate
+                      .map(
+                        (r) =>
+                          `<tr><td>${esc(r.date)}</td><td class="text-end">${r.tickets}</td><td class="text-end text-warning">${rupiah(r.revenue)}</td></tr>`,
+                      )
+                      .join('')
+                  : '<tr><td colspan="3" class="text-center text-muted">Belum ada data penjualan.</td></tr>'
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  }
+
+  body.innerHTML = tabsHtml + contentHtml;
+
+  body.querySelectorAll('[data-admin-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.adminTab = btn.dataset.adminTab;
+      renderAdminModal(data);
+    });
+  });
+
+  body.querySelector('#btn-print-report')?.addEventListener('click', () => window.print());
 
   body.querySelector('#form-admin-add-movie')?.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -1106,6 +1609,33 @@ function renderAdminModal({ movies, orders, stats }) {
       try {
         await apiFetch(`/api/admin/movies/${btn.dataset.delMovie}`, { method: 'DELETE' });
         showToast('Film dihapus.');
+        openAdminModal();
+      } catch (err) {
+        showToast(err.message, 'err');
+      }
+    });
+  });
+
+  body.querySelector('#form-admin-add-showtime')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    try {
+      await apiFetch('/api/admin/showtimes', {
+        method: 'POST',
+        body: JSON.stringify(Object.fromEntries(fd.entries())),
+      });
+      showToast('Jadwal tayang ditambahkan.');
+      openAdminModal();
+    } catch (err) {
+      showToast(err.message, 'err');
+    }
+  });
+
+  body.querySelectorAll('[data-del-showtime]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      try {
+        await apiFetch(`/api/admin/showtimes/${btn.dataset.delShowtime}`, { method: 'DELETE' });
+        showToast('Jadwal dihapus.');
         openAdminModal();
       } catch (err) {
         showToast(err.message, 'err');
@@ -1213,33 +1743,20 @@ function startPrivateListeners(user) {
   );
 }
 
-// --- Filter Event Bindings ---
-function initFilters() {
-  for (const [id, key] of [
-    ['f-genre', 'genre'],
-    ['f-tanggal', 'tanggal'],
-    ['f-rating', 'rating'],
-    ['f-bintang', 'bintang'],
-  ]) {
-    document.getElementById(id).addEventListener('change', (e) => {
-      state.filters[key] = e.target.value;
-      renderCatalog();
-    });
-  }
-  document.getElementById('reset-filter').addEventListener('click', () => {
-    state.filters = { genre: '', tanggal: '', rating: '', bintang: '' };
-    for (const id of ['f-genre', 'f-tanggal', 'f-rating', 'f-bintang']) {
-      document.getElementById(id).value = '';
-    }
-    renderCatalog();
-  });
-}
-
 // --- Boot ---
 async function boot() {
   initDialogs();
-  initFilters();
+  initCustomDropdowns();
   renderNav();
+
+  document.getElementById('btn-modal-google-signin')?.addEventListener('click', async () => {
+    try {
+      const user = await requireSignedIn();
+      if (user) document.getElementById('modal-login').close();
+    } catch (err) {
+      showToast(err.message || 'Gagal masuk.', 'err');
+    }
+  });
 
   try {
     const info = await apiFetch('/api/bootstrap', { method: 'POST' });
@@ -1250,6 +1767,7 @@ async function boot() {
 
   startPublicListeners();
   resetSlideTimer();
+  initCinemaMap();
 
   onAuthStateChanged(auth, async (user) => {
     state.user = user;
@@ -1262,6 +1780,7 @@ async function boot() {
       }
       startPrivateListeners(user);
     } else {
+      state.viewAsClient = false;
       clearPrivateListeners();
     }
     renderNav();
