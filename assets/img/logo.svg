@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 56" role="img" aria-label="JOMOKCINEMA">
+  <defs>
+    <linearGradient id="jc-badge" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#e02e3a"/>
+      <stop offset="100%" stop-color="#8f121d"/>
+    </linearGradient>
+    <linearGradient id="jc-gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f7d58b"/>
+      <stop offset="100%" stop-color="#cf9435"/>
+    </linearGradient>
+  </defs>
+  <!-- Cinema ticket-frame emblem -->
+  <g transform="translate(2, 4)">
+    <rect x="0" y="0" width="48" height="48" rx="13" fill="url(#jc-badge)"/>
+    <rect x="0.75" y="0.75" width="46.5" height="46.5" rx="12.25" fill="none" stroke="rgba(255,244,226,0.22)" stroke-width="1.5"/>
+    <!-- Film sprocket notches -->
+    <rect x="7" y="10" width="4" height="5" rx="1.2" fill="rgba(18,14,12,0.45)"/>
+    <rect x="7" y="21.5" width="4" height="5" rx="1.2" fill="rgba(18,14,12,0.45)"/>
+    <rect x="7" y="33" width="4" height="5" rx="1.2" fill="rgba(18,14,12,0.45)"/>
+    <rect x="37" y="10" width="4" height="5" rx="1.2" fill="rgba(18,14,12,0.45)"/>
+    <rect x="37" y="21.5" width="4" height="5" rx="1.2" fill="rgba(18,14,12,0.45)"/>
+    <rect x="37" y="33" width="4" height="5" rx="1.2" fill="rgba(18,14,12,0.45)"/>
+    <!-- Center play-aperture prism -->
+    <path d="M19.5 15.8c0-1.35 1.48-2.18 2.63-1.48l11.2 6.72c1.12.67 1.12 2.29 0 2.96l-11.2 6.72c-1.15.69-2.63-.13-2.63-1.48V15.8z" fill="#fbf7f0"/>
+    <!-- Subtle warm gold corner glint -->
+    <path d="M29.8 11.4l1.1 2.2 2.2 1.1-2.2 1.1-1.1 2.2-1.1-2.2-2.2-1.1 2.2-1.1z" fill="url(#jc-gold)"/>
+  </g>
+  <!-- Editorial wordmark -->
+  <g transform="translate(64, 0)">
+    <text x="0" y="31" font-family="'Plus Jakarta Sans','Segoe UI',system-ui,-apple-system,sans-serif" font-weight="800" font-size="22" letter-spacing="1.4" fill="#f5f0e8">JOMOK<tspan fill="#e0313d">CINEMA</tspan></text>
+    <text x="1" y="45" font-family="'Plus Jakarta Sans','Segoe UI',system-ui,-apple-system,sans-serif" font-weight="600" font-size="8.5" letter-spacing="3.2" fill="#a89e92">BIOSKOP &amp; E-TICKET</text>
+  </g>
+</svg>
