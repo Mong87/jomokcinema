@@ -87,7 +87,7 @@ jomokcinema/
 ├─ views/             HTML templates: layout, pages, emails
 ├─ assets/            CSS, JS, movie posters, logo images
 ├─ database/          jomokcinema.sql & migration SQL
-└─ dokumentasi/       ERD & LRS (13 tables 3NF), Laporan (.docx), & Presentasi (.pptx)
+└─ dokumentasi/       ERD & LRS diagrams (13 tables 3NF)
 ```
 
 **Code organization rule**: page controllers (`auth/`, `client/`, `admin/`, `api/`) only read input, call `app/`, and render `views/`. SQL queries live strictly in `app/repositories/` and `app/services/`, HTML lives in `views/`, and client-side logic lives in `assets/js/`.
